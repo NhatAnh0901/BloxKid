@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Bloxkid v2</title>
+<style>
+:root{--fg:#fff;--mut:rgba(255,255,255,.66);--line:rgba(255,255,255,.22)}
+*{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;color:var(--fg);background:#16224a;user-select:none;-webkit-user-select:none}
+body{background:radial-gradient(900px 600px at 15% 10%,#3157c4 0,transparent 60%),radial-gradient(800px 600px at 90% 90%,#7a3fc0 0,transparent 55%),linear-gradient(160deg,#16224a,#1b2c63 55%,#2a2f6e)}
+.screen{position:fixed;inset:0;display:none}.screen.on{display:flex}
+.glass{background:linear-gradient(155deg,rgba(255,255,255,.17),rgba(255,255,255,.06));-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);
+ border:1px solid rgba(255,255,255,.3);box-shadow:0 14px 40px rgba(6,10,32,.45),inset 0 1.5px 0 rgba(255,255,255,.45)}
+h2{margin:0 0 10px;font-size:13.5px;letter-spacing:.5px;color:#fff;display:flex;align-items:center;gap:8px}
+.logo{font-weight:900;letter-spacing:1px;background:linear-gradient(90deg,#7dd3fc,#c4b5fd,#fda4af);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+.logo i{font-style:normal;font-size:.6em;padding:2px 8px;margin-left:6px;border-radius:999px;border:1px solid rgba(255,255,255,.5);-webkit-text-fill-color:#fff;background:rgba(255,255,255,.14);vertical-align:middle}
+input{width:100%;padding:12px 14px;border-radius:15px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.26);color:#fff;font:600 15px system-ui,sans-serif;outline:none;user-select:text;-webkit-user-select:text}
+input:focus{border-color:rgba(125,211,252,.9);box-shadow:0 0 0 4px rgba(56,189,248,.22)}
+input::placeholder{color:rgba(255,255,255,.42)}
+.btn{display:block;width:100%;margin-top:9px;padding:12px 14px;border-radius:15px;border:1px solid rgba(255,255,255,.45);cursor:pointer;color:#fff;font:700 14.5px system-ui,sans-serif;
+ background:linear-gradient(135deg,rgba(56,189,248,.95),rgba(59,110,246,.95));box-shadow:0 8px 18px rgba(37,99,235,.4),inset 0 1.5px 0 rgba(255,255,255,.5);transition:transform .18s cubic-bezier(.34,1.56,.64,1),filter .15s}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.08)}.btn:active{transform:scale(.97)}
+.btn.red{background:linear-gradient(135deg,rgba(251,113,133,.95),rgba(225,29,72,.95));box-shadow:0 8px 18px rgba(225,29,72,.38),inset 0 1.5px 0 rgba(255,255,255,.5)}
+.btn.ghost{background:rgba(255,255,255,.13);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.35)}
+.btn.sm{width:auto;margin:0;padding:8px 14px;font-size:12.5px}
+.btn[hidden]{display:none}.btn[disabled]{opacity:.55;pointer-events:none}
+.msg{min-height:19px;margin-top:10px;font-size:13px;font-weight:600;line-height:1.4;color:#fde68a}.msg.err{color:#fda4af}.msg.ok{color:#86efac}
+/* rank */
+.rk{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font:700 11px system-ui;white-space:nowrap;background:rgba(255,255,255,.1);border:1px solid currentColor}
+.rk i,.ic{font-style:normal}
+.bronze{color:#e8a066}.silver{color:#d5deec}.gold{color:#ffd84d}.plat{color:#8be9fd}.dia{color:#5ac8fa}.champ{color:#fbbf24}.leg{color:#c99bff}.lc{color:#ff8f8f}
+.leg i,i.leg{filter:hue-rotate(255deg) saturate(1.5)}
+/* đăng nhập */
+#login{align-items:center;justify-content:center;padding:16px}
+#login .card{width:min(400px,100%);padding:26px 24px;border-radius:30px;text-align:center}
+#login .logo{font-size:40px;margin-bottom:2px}
+.sub{font-size:12.5px;color:var(--mut);margin-bottom:16px}
+#login input{margin-top:10px;text-align:center}
+.hint{font-size:11.5px;color:var(--mut);margin-top:12px;line-height:1.5}
+.foot{margin-top:14px;font-size:11px;color:rgba(255,255,255,.5)}
+/* sảnh */
+#lobby{flex-direction:column;gap:12px;padding:14px;max-width:1300px;margin:0 auto;width:100%}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;border-radius:22px}
+.top .logo{font-size:24px}
+.conn{display:flex;align-items:center;gap:14px;font-size:12.5px;color:var(--mut)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#facc15;margin-right:6px;box-shadow:0 0 8px currentColor}
+.dot.on{background:#4ade80}.dot.off{background:#f87171}
+.grid{flex:1;min-height:0;display:grid;gap:12px;grid-template-columns:320px minmax(0,1fr) 300px;grid-template-rows:minmax(0,1fr) 210px}
+.panel{border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;min-height:0}
+#pChat{grid-column:1/-1}
+.scroll{overflow:auto;min-height:0;flex:1;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.3) transparent}
+.me-name{font-size:22px;font-weight:800;margin:2px 0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.elo{font-size:30px;font-weight:900;margin:6px 0 2px}.elo small{font-size:12px;color:var(--mut);font-weight:600;margin-left:6px}
+.bar{height:9px;border-radius:9px;background:rgba(0,0,0,.3);overflow:hidden;border:1px solid var(--line)}
+.bar>div{height:100%;border-radius:9px;background:linear-gradient(90deg,#38bdf8,#a78bfa);transition:width .5s}
+.stats{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin:7px 0 10px}
+.sw{display:flex;gap:7px;flex-wrap:wrap;margin:4px 0 2px}
+.sw b{width:24px;height:24px;border-radius:50%;cursor:pointer;border:2px solid rgba(255,255,255,.35);transition:transform .15s}
+.sw b:hover{transform:scale(1.15)}.sw b.on{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.28)}
+hr{border:0;border-top:1px solid var(--line);margin:10px 0 2px;width:100%}
+.lst{list-style:none;margin:0;padding:0}
+.lst li{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:12px;font-size:13px}
+.lst li:nth-child(odd){background:rgba(255,255,255,.05)}
+.lst li.me{background:rgba(56,189,248,.22);box-shadow:inset 0 0 0 1px rgba(125,211,252,.5)}
+.lst .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.lst .el{font-weight:800;font-variant-numeric:tabular-nums}.lst .wl{font-size:11px;color:var(--mut);min-width:64px;text-align:right}
+.lst .pos{width:24px;text-align:center;font-weight:800;color:var(--mut)}.lst .pos.p1{color:#ffd84d}.lst .pos.p2{color:#e5e7eb}.lst .pos.p3{color:#e8a066}
+.tag{font-size:10.5px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.12);color:var(--mut);white-space:nowrap}
+.tag.q{background:rgba(250,204,21,.22);color:#fde68a}.tag.m{background:rgba(248,113,113,.25);color:#fecaca}.tag.f{background:rgba(74,222,128,.2);color:#bbf7d0}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tabs button{flex:1;padding:7px 6px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--mut);font:700 12px system-ui;cursor:pointer}
+.tabs button.on{background:rgba(255,255,255,.2);color:#fff}
+.empty{padding:14px;text-align:center;color:var(--mut);font-size:12.5px}
+#chatlog{font-size:13px;line-height:1.45;word-break:break-word;user-select:text;-webkit-user-select:text}
+#chatlog div{padding:2px 0}#chatlog b{font-weight:800}#chatlog .t{color:rgba(255,255,255,.9)}#chatlog .sys{color:var(--mut);font-style:italic}
+.chatin{display:flex;gap:8px;margin-top:8px}.chatin input{padding:10px 13px}
+/* game */
+#game{align-items:center;justify-content:center}
+#wrap{position:relative;width:min(100vw,calc(100vh*2));aspect-ratio:2/1;max-height:100vh}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:14px;box-shadow:0 14px 50px rgba(0,0,0,.5)}
+.ov{position:absolute;inset:0;display:none;place-items:center;z-index:5;padding:10px}.ov.on{display:grid}
+.ov .card{width:min(400px,96%);padding:20px 22px;border-radius:26px;text-align:center}
+#etitle{font-size:clamp(24px,5.5vw,38px);font-weight:900;margin:0 0 4px;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+#enote{min-height:18px;font-size:13px;color:#fde68a;margin-bottom:2px;line-height:1.5}
+#eelo{font-size:20px;font-weight:900;min-height:26px}
+#gping{position:absolute;right:12px;bottom:8px;font:600 11px ui-monospace,monospace;color:rgba(255,255,255,.6);z-index:3;pointer-events:none}
+#gexit{position:absolute;left:10px;bottom:8px;z-index:4;padding:5px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;font:600 12px system-ui;cursor:pointer}
+#touch{position:fixed;left:0;right:0;bottom:0;display:none;justify-content:space-between;padding:8px 14px calc(8px + env(safe-area-inset-bottom));z-index:6;pointer-events:none}
+#touch.on{display:flex}#touch .g{display:flex;gap:10px;pointer-events:auto}
+.tb{width:62px;height:62px;border-radius:50%;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.18);color:#fff;font-size:23px;display:grid;place-items:center;touch-action:none}
+.tb.on{background:rgba(56,189,248,.65)}
+@media(max-width:900px){
+ #lobby{overflow:auto;padding:10px}
+ .grid{display:flex;flex-direction:column;flex:none}
+ .panel{min-height:280px}#pChat{min-height:320px}
+ .top .conn span.hide{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ĐĂNG NHẬP -->
+<div class="screen on" id="login"><div class="card glass">
+  <div class="logo">BLOXKID<i>v2</i></div>
+  <div class="sub">Đấu người que 1–1 · xếp hạng elo · trực tuyến</div>
+  <input id="lname" maxlength="12" placeholder="Nhập tên của bạn" autocomplete="username" spellcheck="false">
+  <input id="lpass" type="password" maxlength="40" placeholder="Mật khẩu" autocomplete="current-password">
+  <button class="btn" id="lgo">Vào game</button>
+  <div class="msg" id="lmsg"></div>
+  <div class="hint">Tên chưa có sẽ được tạo thành tài khoản mới. Nhớ mật khẩu để giữ elo của bạn. Mỗi IP chỉ đăng nhập tối đa 2 thiết bị.</div>
+  <div class="foot">By: Ng Trung Nhat Anh</div>
+</div></div>
+
+<!-- SẢNH -->
+<div class="screen" id="lobby">
+  <div class="top glass">
+    <div class="logo">BLOXKID<i>v2</i></div>
+    <div class="conn"><span><span class="dot" id="dot"></span><span id="ptxt">Đang kết nối</span></span><span class="hide" id="onn"></span><button class="btn ghost sm" id="logout">Đăng xuất</button></div>
+  </div>
+  <div class="grid">
+    <section class="panel glass" id="pProfile">
+      <h2>👤 Hồ sơ</h2>
+      <div class="me-name" id="pname"></div>
+      <div id="prank"></div>
+      <div class="elo"><span id="pelo">200</span><small>ELO</small></div>
+      <div class="bar"><div id="pbar" style="width:0"></div></div>
+      <div class="stats"><span id="pnext"></span><span id="pwl"></span></div>
+      <div style="font-size:12px;color:var(--mut)">Màu người que</div>
+      <div class="sw" id="sw"></div>
+      <hr>
+      <button class="btn" id="bq">🌐 Tìm trận online</button>
+      <button class="btn red" id="bb">🤖 Đấu với máy (không tính elo)</button>
+      <button class="btn ghost" id="bc" hidden>Hủy tìm trận</button>
+      <div class="msg" id="pmsg"></div>
+      <div style="font-size:11.5px;color:var(--mut);line-height:1.6;margin-top:auto"><b>A/D</b> tiến lùi · <b>Chuột trái</b> đánh · <b>Chuột phải/S</b> đỡ · <b>W/Space</b> nhảy</div>
+    </section>
+
+    <section class="panel glass" id="pLb">
+      <h2>🏆 Bảng xếp hạng</h2>
+      <div class="scroll"><ul class="lst" id="lb"></ul></div>
+      <div class="empty" id="lbme" style="padding:8px 0 0"></div>
+    </section>
+
+    <section class="panel glass" id="pOn">
+      <h2>🟢 Người chơi</h2>
+      <div class="tabs"><button class="on" id="tOn">Online <span id="cOn">0</span></button><button id="tQ">Đang ghép <span id="cQ">0</span></button></div>
+      <div class="scroll"><ul class="lst" id="onl"></ul></div>
+    </section>
+
+    <section class="panel glass" id="pChat">
+      <h2>💬 Chat chung toàn server</h2>
+      <div class="scroll" id="chatscroll"><div id="chatlog"></div></div>
+      <div class="chatin"><input id="cin" maxlength="120" placeholder="Nhập tin nhắn rồi nhấn Enter..." autocomplete="off"><button class="btn sm" id="csend">Gửi</button></div>
+    </section>
+  </div>
+</div>
+
+<!-- TRẬN ĐẤU -->
+<div class="screen" id="game"><div id="wrap">
+  <canvas id="cv"></canvas>
+  <div id="gping"></div>
+  <button id="gexit">← Thoát</button>
+  <div class="ov" id="end"><div class="card glass">
+    <div id="etitle"></div><div id="eelo"></div><div id="enote"></div>
+    <button class="btn" id="ea">Đấu lại</button>
+    <button class="btn ghost" id="em">Về sảnh</button>
+  </div></div>
+</div></div>
+<div id="touch">
+  <div class="g"><div class="tb" data-k="L">◀</div><div class="tb" data-k="R">▶</div></div>
+  <div class="g"><div class="tb" data-k="B">🛡</div><div class="tb" data-k="U">⤒</div><div class="tb" data-k="P">👊</div></div>
+</div>
+
+<script src="sim.js"></script>
+<script>
+(function () {
+  'use strict';
+  // Nếu để client ở nơi khác (vd GitHub Pages) thì điền địa chỉ server vào đây, ví dụ 'wss://ten-app.onrender.com'.
+  // Nếu để trống, client dùng chính địa chỉ đang mở (khi server tự phục vụ trang này).
+  var REMOTE = '';
+  var qs = new URLSearchParams(location.search);
+  var SERVER = qs.get('server') || REMOTE || ((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  var S = window.SF, IN = S.IN, W = S.W, GROUND = S.GROUND, H = 450, PUN = S.PUNCH;
+  var PAL = ['#5ad1ff', '#ff6b6b', '#ffd23f', '#7ee081', '#c084fc', '#ff9f43', '#f472b6', '#e2e8f0'];
+  var $ = function (q) { return document.querySelector(q); };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
+  var dev = ls('bk-dev'); if (!dev) { dev = Array.from(crypto.getRandomValues(new Uint8Array(12)), function (x) { return x.toString(16).padStart(2, '0'); }).join(''); ls('bk-dev', dev); }
+
+  var ws = null, authed = false, noReconnect = false, tries = 0, pingMs = 0;
+  var me = { name: '', elo: 200, w: 0, l: 0, games: 0, color: 0 };
+  var lobby = { on: [], q: [], n: 0 }, tab = 'on';
+  var mode = 'login';                 // login | lobby | queue | online | bot | ended
+  var pl = [], slot = 0, rated = false, lastRes = null;
+
+  function screen(id) { ['login', 'lobby', 'game'].forEach(function (s) { $('#' + s).classList.toggle('on', s === id); }); }
+  function say(el, t, c) { el.textContent = t || ''; el.className = 'msg ' + (c || ''); }
+  var badge = function (e) { var r = S.rankOf(e); return '<span class="rk ' + r.cls + '"><i>' + r.ic + '</i>' + r.label + '</span>'; };
+  var icon = function (e) { var r = S.rankOf(e); return '<i class="ic ' + r.cls + '" title="' + r.label + '">' + r.ic + '</i>'; };
+
+  // ================= MẠNG =================
+  function connect() {
+    if (ws && ws.readyState <= 1) return;
+    $('#dot').className = 'dot'; $('#ptxt').textContent = 'Đang kết nối';
+    var w;
+    try { w = new WebSocket(SERVER); } catch (e) { say($('#lmsg'), 'Địa chỉ server không hợp lệ.', 'err'); return; }
+    ws = w;
+    w.onopen = function () {
+      tries = 0; $('#dot').className = 'dot on'; $('#ptxt').textContent = 'Đã kết nối';
+      var t = ls('bk-tok'), n = ls('bk-name');
+      if (t && n && mode === 'login' && !noReconnect) { say($('#lmsg'), 'Đang đăng nhập lại...', ''); w.send(JSON.stringify({ t: 'auth', name: n, token: t, dev: dev })); }
+      else if (mode === 'login') say($('#lmsg'), '');
+      else if (mode !== 'login' && ls('bk-tok')) w.send(JSON.stringify({ t: 'auth', name: me.name, token: ls('bk-tok'), dev: dev }));
+    };
+    w.onmessage = function (ev) { var m; try { m = JSON.parse(ev.data); } catch (e) { return; } onMsg(m); };
+    w.onclose = function () {
+      if (ws !== w) return;
+      authed = false; $('#dot').className = 'dot off'; $('#ptxt').textContent = 'Mất kết nối';
+      if (mode === 'online') { showEnd('MẤT KẾT NỐI', '', 'Bạn bị tính là đã thoát trận.', false); mode = 'ended'; }
+      if (mode === 'queue') { mode = 'lobby'; qUI(false); }
+      if (noReconnect) return;
+      tries++; if (mode === 'login') say($('#lmsg'), 'Đang kết nối server' + (tries > 2 ? ' (server miễn phí có thể mất ~30 giây để thức dậy)' : '') + '...', '');
+      setTimeout(connect, Math.min(6000, 800 * tries));
+    };
+  }
+  function tx(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  setInterval(function () { if (authed) tx({ t: 'ping', ts: performance.now() }); }, 2000);
+
+  function onMsg(m) {
+    switch (m.t) {
+      case 'authed':
+        authed = true; noReconnect = false; me = { name: m.name, elo: m.elo, w: m.w, l: m.l, games: m.games, color: m.color };
+        ls('bk-tok', m.token); ls('bk-name', m.name);
+        $('#chatlog').innerHTML = ''; (m.chat || []).forEach(addChat); renderProfile();
+        if (mode !== 'ended' && mode !== 'bot' && mode !== 'online') toLobby();
+        break;
+      case 'autherr':
+        if (mode === 'login' || !authed) { ls('bk-tok', null); say($('#lmsg'), m.m, 'err'); $('#lgo').disabled = false; }
+        break;
+      case 'kicked': noReconnect = true; ls('bk-tok', null); mode = 'login'; screen('login'); say($('#lmsg'), 'Tài khoản vừa đăng nhập ở nơi khác.', 'err'); $('#lgo').disabled = false; break;
+      case 'lobby': lobby = m; renderOnline(); break;
+      case 'lb': renderLb(m.top, m.pos); break;
+      case 'chat': addChat(m); break;
+      case 'start': startOnline(m); break;
+      case 's': pushSnap(m); break;
+      case 'res': lastRes = m; if (m.rated) { me.elo = m.e; me.games++; if (m.w === slot) me.w++; else me.l++; } fillEnd(); break;
+      case 'left':
+        if (mode === 'online' || mode === 'ended') {
+          var wasOver = $('#end').classList.contains('on');
+          if (!wasOver) { showEnd('ĐỐI THỦ ĐÃ THOÁT', '', 'Bạn thắng do đối thủ rời trận.', false); endShown = true; }
+          else { $('#enote').textContent = 'Đối thủ đã thoát trận.'; $('#ea').hidden = true; }
+          mode = 'ended'; fillEnd();
+        }
+        break;
+      case 'again': if ($('#end').classList.contains('on')) $('#enote').textContent = 'Đối thủ muốn đấu lại!'; break;
+      case 'pong': pingMs = Math.round(performance.now() - m.ts); $('#ptxt').textContent = 'Ping ' + pingMs + ' ms'; $('#gping').textContent = pingMs + ' ms'; break;
+    }
+  }
+
+  // ================= ĐĂNG NHẬP =================
+  $('#lname').value = ls('bk-name') || '';
+  function doLogin() {
+    var n = $('#lname').value.trim(), p = $('#lpass').value;
+    if (n.length < 3) { say($('#lmsg'), 'Hãy nhập tên (3–12 ký tự).', 'err'); return; }
+    if (p.length < 4) { say($('#lmsg'), 'Mật khẩu ít nhất 4 ký tự.', 'err'); return; }
+    if (!ws || ws.readyState !== 1) { say($('#lmsg'), 'Chưa kết nối được server, đang thử lại...', ''); noReconnect = false; connect(); return; }
+    $('#lgo').disabled = true; say($('#lmsg'), 'Đang vào game...', '');
+    tx({ t: 'auth', name: n, pass: p, dev: dev });
+    setTimeout(function () { $('#lgo').disabled = false; }, 4000);
+  }
+  $('#lgo').onclick = doLogin;
+  ['#lname', '#lpass'].forEach(function (q) { $(q).addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); }); });
+  $('#logout').onclick = function () {
+    noReconnect = true; ls('bk-tok', null); try { ws.close(); } catch (e) {} ws = null; authed = false; mode = 'login'; screen('login');
+    $('#lpass').value = ''; say($('#lmsg'), 'Đã đăng xuất.', 'ok'); $('#lgo').disabled = false;
+  };
+
+  // ================= SẢNH =================
+  function toLobby() {
+    mode = 'lobby'; stopLoop(); $('#end').classList.remove('on'); $('#touch').classList.remove('on'); screen('lobby'); qUI(false); renderProfile(); renderOnline();
+  }
+  function renderProfile() {
+    var r = S.rankOf(me.elo);
+    $('#pname').textContent = me.name; $('#prank').innerHTML = badge(me.elo); $('#pelo').textContent = me.elo;
+    $('#pbar').style.width = (r.top ? 100 : Math.round((me.elo - r.lo) / (r.hi - r.lo) * 100)) + '%';
+    $('#pnext').textContent = r.top ? 'Hạng cao nhất' : 'Còn ' + (r.hi - me.elo) + ' elo nữa để lên hạng';
+    $('#pwl').textContent = me.w + ' thắng · ' + me.l + ' thua';
+    $('#sw').innerHTML = PAL.map(function (c, i) { return '<b data-c="' + i + '" class="' + (i === me.color ? 'on' : '') + '" style="background:' + c + '"></b>'; }).join('');
+  }
+  $('#sw').addEventListener('click', function (e) { var b = e.target.closest('b'); if (!b) return; me.color = +b.dataset.c; tx({ t: 'color', c: me.color }); renderProfile(); });
+  function renderLb(top, pos) {
+    $('#lb').innerHTML = top.length ? top.map(function (r, i) {
+      return '<li class="' + (r[0].toLowerCase() === me.name.toLowerCase() ? 'me' : '') + '"><span class="pos p' + (i + 1) + '">' + (i + 1) + '</span>' + icon(r[1]) + '<span class="nm">' + esc(r[0]) + '</span><span class="el">' + r[1] + '</span><span class="wl">' + r[2] + 'W ' + r[3] + 'L</span></li>';
+    }).join('') : '<div class="empty">Chưa có ai trên bảng. Hãy đánh trận đầu tiên!</div>';
+    $('#lbme').textContent = pos ? 'Hạng của bạn: #' + pos : 'Bạn chưa có trận xếp hạng nào';
+  }
+  var ST = ['<span class="tag f">Rảnh</span>', '<span class="tag q">Đang ghép</span>', '<span class="tag m">Đang đấu</span>', '<span class="tag">Đấu máy</span>'];
+  function renderOnline() {
+    $('#cOn').textContent = lobby.n; $('#cQ').textContent = lobby.q.length; $('#onn').textContent = lobby.n + ' người online';
+    var li;
+    if (tab === 'on') li = lobby.on.map(function (p) { return '<li class="' + (p[0].toLowerCase() === me.name.toLowerCase() ? 'me' : '') + '">' + icon(p[1]) + '<span class="nm">' + esc(p[0]) + '</span><span class="el">' + p[1] + '</span>' + ST[p[2]] + '</li>'; });
+    else li = lobby.q.map(function (n) { return '<li><i class="ic">⏳</i><span class="nm">' + esc(n) + '</span><span class="tag q">Đang ghép</span></li>'; });
+    $('#onl').innerHTML = li.length ? li.join('') : '<div class="empty">' + (tab === 'on' ? 'Chưa có ai online' : 'Không có ai đang ghép trận') + '</div>';
+  }
+  $('#tOn').onclick = function () { tab = 'on'; $('#tOn').classList.add('on'); $('#tQ').classList.remove('on'); renderOnline(); };
+  $('#tQ').onclick = function () { tab = 'q'; $('#tQ').classList.add('on'); $('#tOn').classList.remove('on'); renderOnline(); };
+  function qUI(on) { $('#bq').hidden = on; $('#bc').hidden = !on; say($('#pmsg'), on ? 'Đang tìm đối thủ... (không cần cùng elo)' : '', ''); }
+  $('#bq').onclick = function () { if (!authed) return; mode = 'queue'; qUI(true); tx({ t: 'join' }); };
+  $('#bc').onclick = function () { mode = 'lobby'; qUI(false); tx({ t: 'leave' }); };
+  $('#bb').onclick = function () { if (mode === 'queue') { tx({ t: 'leave' }); qUI(false); } startBot(); };
+
+  var lastChat = 0;
+  function addChat(m) {
+    var box = $('#chatlog'), sc = $('#chatscroll'), stick = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 30;
+    var d = document.createElement('div');
+    d.innerHTML = icon(m.e) + ' <b class="' + S.rankOf(m.e).cls + '">' + esc(m.n) + '</b>: <span class="t">' + esc(m.m) + '</span>';
+    box.appendChild(d); while (box.childNodes.length > 80) box.removeChild(box.firstChild);
+    if (stick || m.n === me.name) sc.scrollTop = sc.scrollHeight;
+  }
+  function sendChat() {
+    var v = $('#cin').value.trim(); if (!v || !authed) return;
+    if (performance.now() - lastChat < 1000) return; lastChat = performance.now();
+    tx({ t: 'chat', m: v }); $('#cin').value = '';
+  }
+  $('#csend').onclick = sendChat; $('#cin').addEventListener('keydown', function (e) { if (e.key === 'Enter') sendChat(); });
+
+  // ================= TRẬN ĐẤU =================
+  var cv = $('#cv'), ctx = cv.getContext('2d'), SX = 1, bgc = null;
+  var buf = [], offMin = 1e9, pend = [], botG = null, botSt = null, acc = 0, lastT = 0, cur = null;
+  var fx = [], shake = 0, running = false;
+  var vis = [{ lx: 250, ph: 0, ko: 0 }, { lx: 650, ph: 0, ko: 0 }];
+  var keys = 0, lastSent = -1, pulse = false, endShown = false;
+
+  function startOnline(m) {
+    mode = 'online'; slot = m.you; pl = m.p; rated = m.rated; lastRes = null; buf = []; pend = []; offMin = 1e9;
+    enterGame(); say($('#pmsg'), '');
+  }
+  function startBot() {
+    var oc = (me.color + 1) % 8;
+    mode = 'bot'; slot = 0; rated = false; lastRes = null; pl = [{ n: me.name, e: me.elo, c: me.color }, { n: 'Máy', e: -1, c: oc }];
+    botG = S.newGame(me.name, 'Máy'); botSt = { k: 0, hold: 0 }; acc = 0; lastT = performance.now(); tx({ t: 'bot' });
+    enterGame();
+  }
+  function enterGame() {
+    fx = []; shake = 0; vis[0].ko = vis[1].ko = 0; endShown = false; keys = 0; lastSent = -1; pulse = false;
+    $('#end').classList.remove('on'); screen('game');
+    if (matchMedia('(pointer:coarse)').matches) $('#touch').classList.add('on');
+    resize(); startLoop();
+  }
+  function showEnd(title, elo, note, again) {
+    $('#etitle').textContent = title; $('#eelo').innerHTML = elo; $('#enote').textContent = note || ''; $('#ea').hidden = !again; $('#end').classList.add('on');
+  }
+  function fillEnd() {
+    if (!$('#end').classList.contains('on') || !lastRes) return;
+    var r = lastRes;
+    if (!r.rated) { $('#eelo').textContent = ''; $('#enote').textContent = 'Trận cùng IP nên không tính elo.'; return; }
+    var up = r.d >= 0;
+    $('#eelo').innerHTML = '<span style="color:' + (up ? '#86efac' : '#fda4af') + '">' + (up ? '+' : '') + r.d + ' elo</span> → ' + r.e + ' ' + badge(r.e);
+  }
+  $('#ea').onclick = function () {
+    if (mode === 'bot') { startBot(); return; }
+    tx({ t: 'again' }); $('#enote').textContent = 'Đang chờ đối thủ đồng ý...';
+  };
+  $('#em').onclick = function () { tx({ t: 'leave' }); toLobby(); };
+  $('#gexit').onclick = function () {
+    if (mode === 'online' && !endShown && !confirm('Thoát giữa trận sẽ bị tính THUA. Bạn chắc chứ?')) return;
+    tx({ t: 'leave' }); toLobby();
+  };
+
+  // --- nhận snapshot, nội suy theo đồng hồ của server ---
+  function pushSnap(m) {
+    var at = performance.now(), t = m.k * 1000 / 60;
+    buf.push({ at: at, t: t, s: m }); if (buf.length > 90) buf.shift();
+    var mn = 1e9; for (var i = 0; i < buf.length; i++) { var d = buf[i].at - buf[i].t; if (d < mn) mn = d; } offMin = mn;
+    for (var j = 0; j < m.e.length; j++) pend.push({ t: t, e: m.e[j] });
+  }
+  var DELAY = 50;
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function viewOnline(now) {
+    if (!buf.length) return null;
+    var rt = now - offMin - DELAY, i = buf.length - 1;
+    while (i > 0 && buf[i].t > rt) i--;
+    var a = buf[i], b = buf[Math.min(i + 1, buf.length - 1)], t = b.t > a.t ? Math.max(0, Math.min(1, (rt - a.t) / (b.t - a.t))) : 0;
+    while (pend.length && pend[0].t <= rt) addFx(pend.shift().e);
+    var s = t >= 0.5 ? b.s : a.s, f = [];
+    for (var j = 0; j < 2; j++) {
+      var p = a.s.f[j], q = b.s.f[j], o = s.f[j];
+      f.push({ x: lerp(p[0], q[0], t), y: lerp(p[1], q[1], t), face: o[2], hp: o[3], act: o[4], t: o[5], stun: o[6], block: o[7], wins: o[8] });
+    }
+    return { f: f, phase: s.p, timer: s.m, round: s.r, winner: s.w, rw: s.rw };
+  }
+  function viewBot() {
+    var g = botG; if (!g) return null;
+    return { f: g.f.map(function (o) { return { x: o.x, y: o.y, face: o.face, hp: o.hp, act: o.act, t: o.t, stun: o.stun, block: o.block ? 1 : 0, wins: o.wins }; }), phase: g.phase, timer: g.timer, round: g.round, winner: g.winner, rw: g.rw };
+  }
+  function tickBot(now) {
+    var dt = Math.min(100, now - lastT); lastT = now; acc += dt;
+    while (acc >= 1000 / 60) {
+      acc -= 1000 / 60;
+      var i0 = (keys & ~IN.P) | (pulse ? IN.P : 0); pulse = false;
+      S.step(botG, i0, botInput(botG));
+      for (var i = 0; i < botG.ev.length; i++) addFx(botG.ev[i]);
+    }
+  }
+  function botInput(g) {
+    var st = botSt, o = g.f[1], p = g.f[0];
+    if (g.phase !== 'fight') { st.k = 0; st.hold = 0; return 0; }
+    if (st.hold > 0) { st.hold--; return st.k; }
+    var dx = p.x - o.x, d = Math.abs(dx), tw = dx > 0 ? IN.R : IN.L, aw = dx > 0 ? IN.L : IN.R, r = Math.random();
+    if (o.stun > 0 || o.act) { st.k = 0; st.hold = 1; return 0; }
+    if (p.act && d < 110) { if (r < .45) { st.k = IN.B; st.hold = 10; } else if (r < .7) { st.k = aw; st.hold = 8; } else { st.k = 0; st.hold = 3; } return st.k; }
+    if (d > 70) { st.k = tw | (r < .04 ? IN.U : 0); st.hold = 4 + (Math.random() * 8 | 0); return st.k; }
+    if (r < .55) { st.k = 0; st.hold = 10; return IN.P; }
+    if (r < .75) { st.k = aw; st.hold = 8; return st.k; }
+    if (r < .85) { st.k = IN.B; st.hold = 10; return st.k; }
+    st.k = 0; st.hold = 5; return 0;
+  }
+
+  // --- điều khiển ---
+  var KM = { KeyA: IN.L, ArrowLeft: IN.L, KeyD: IN.R, ArrowRight: IN.R, KeyW: IN.U, ArrowUp: IN.U, Space: IN.U, KeyS: IN.B, ArrowDown: IN.B, ShiftLeft: IN.B, KeyJ: IN.P };
+  function setKey(b, on) {
+    if (on) { keys |= b; if (b === IN.P) pulse = true; } else keys &= ~b;
+    if (mode === 'online' && keys !== lastSent) { lastSent = keys; tx({ t: 'in', k: keys }); }
+  }
+  addEventListener('keydown', function (e) {
+    if (!running || e.repeat) return; var b = KM[e.code]; if (b) { e.preventDefault(); setKey(b, true); }
+  });
+  addEventListener('keyup', function (e) { var b = KM[e.code]; if (b && running) { e.preventDefault(); setKey(b, false); } });
+  addEventListener('blur', function () { if (keys) { keys = 0; if (mode === 'online') { lastSent = 0; tx({ t: 'in', k: 0 }); } } });
+  $('#game').addEventListener('pointerdown', function (e) {
+    if (!running || e.pointerType === 'touch' || e.target.closest('button,.card,.tb')) return;
+    if (e.button === 0) setKey(IN.P, true); else if (e.button === 2) setKey(IN.B, true);
+  });
+  addEventListener('pointerup', function (e) { if (!running || e.pointerType === 'touch') return; if (e.button === 0) setKey(IN.P, false); else if (e.button === 2) setKey(IN.B, false); });
+  document.addEventListener('contextmenu', function (e) { if (running) e.preventDefault(); });
+  [].forEach.call(document.querySelectorAll('.tb'), function (b) {
+    var c = IN[b.dataset.k];
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); setKey(c, true); });
+    var up = function () { b.classList.remove('on'); setKey(c, false); };
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+  });
+
+  // --- hiệu ứng ---
+  function addFx(e) { fx.push({ blk: e[0], x: e[1], y: e[2], d: e[3], life: 20 }); shake = Math.max(shake, e[0] ? 1.5 : 7); }
+
+  // --- vẽ ---
+  function resize() {
+    var r = cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
+    if (!r.width) return;
+    cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); SX = cv.width / W;
+    bgc = document.createElement('canvas'); bgc.width = cv.width; bgc.height = cv.height;
+    var c = bgc.getContext('2d'); c.setTransform(SX, 0, 0, SX, 0, 0);
+    var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1d2f6b'); g.addColorStop(1, '#4a4fa3');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.fillStyle = 'rgba(255,255,255,.06)'; c.beginPath(); c.arc(150, 120, 90, 0, 7); c.arc(760, 90, 60, 0, 7); c.fill();
+    c.fillStyle = '#18204a'; c.fillRect(0, GROUND, W, H - GROUND);
+    c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(0, GROUND, W, 3);
+  }
+  addEventListener('resize', function () { if (running) resize(); });
+
+  function limb(x, y, a1, a2, l1, l2) {
+    var x1 = x + Math.sin(a1) * l1, y1 = y + Math.cos(a1) * l1;
+    ctx.moveTo(x, y); ctx.lineTo(x1, y1); ctx.lineTo(x1 + Math.sin(a2) * l2, y1 + Math.cos(a2) * l2);
+  }
+  function reach(a1, a2) { return 22 * Math.cos(a1) + 22 * Math.cos(a2); }
+  function drawFighter(o, i, tm, col) {
+    var v = vis[i], dx = o.x - v.lx; v.lx = o.x;
+    var air = o.y < GROUND - 4, moving = Math.abs(dx) > 0.4 && !air;
+    if (moving) v.ph += dx * o.face * 0.13;
+    v.ko += ((o.hp <= 0 ? 1 : 0) - v.ko) * 0.18;
+    var bob = Math.sin(tm / 260 + i * 2) * 1.2;
+    var lean = .08, fl = [.28, .1], bl = [-.3, -.2], fa = [1.0, 2.2], ba = [.6, 2.0];
+    if (o.stun > 0) { lean = -.4; fl = [.1, .1]; bl = [-.15, -.1]; fa = [-.7, -.3]; ba = [-.9, -.5]; }
+    else if (o.act) {
+      var tot = PUN.start + PUN.active + PUN.rec, tt = o.t;
+      var e = tt < PUN.start ? tt / PUN.start * .6 : tt < PUN.start + PUN.active ? 1 : Math.max(0, 1 - (tt - PUN.start - PUN.active) / PUN.rec);
+      fa = [lerp(1.0, 1.53, e), lerp(2.2, 1.57, e)]; lean = .08 + .24 * e; fl = [.4, .2]; bl = [-.5, -.3];
+    } else if (o.block) { fa = [1.15, 2.95]; ba = [.95, 2.9]; lean = .16; fl = [.65, -.35]; bl = [-.55, .15]; }
+    else if (air) { fl = [.7, -.2]; bl = [-.25, -1.1]; fa = [2.3, 2.7]; ba = [1.7, 2.4]; lean = .05; }
+    else if (moving) { var s = Math.sin(v.ph) * .62; fl = [s, s - .35 * Math.max(0, Math.cos(v.ph))]; bl = [-s, -s - .35 * Math.max(0, -Math.cos(v.ph))]; fa = [-s * .8 + .4, 1.9]; ba = [s * .8 + .4, 1.9]; lean = .12; }
+    var hipY = -Math.max(reach(fl[0], fl[1]), reach(bl[0], bl[1])) + (air ? 0 : bob * .4);
+    var sx = Math.sin(lean) * 36, sy = hipY - Math.cos(lean) * 36, hdx = sx + Math.sin(lean) * 15, hdy = sy - Math.cos(lean) * 15;
+    if (o.stun > 0 && ((tm / 40) | 0) % 2) col = '#ffffff';
+    ctx.save();
+    var hh = Math.max(0, GROUND - o.y) / 160;
+    ctx.fillStyle = 'rgba(0,0,0,' + (.3 - hh * .2) + ')'; ctx.beginPath(); ctx.ellipse(o.x, GROUND + 3, 26 * (1 - hh * .4), 6 * (1 - hh * .4), 0, 0, 7); ctx.fill();
+    ctx.translate(o.x, o.y); ctx.scale(o.face, 1);
+    if (v.ko > .01) { ctx.rotate(-v.ko * Math.PI / 2 * .97); ctx.translate(0, -8 * v.ko); }
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = col;
+    ctx.globalAlpha = .62; ctx.beginPath(); limb(0, hipY, bl[0], bl[1], 22, 22); limb(sx, sy + 2, ba[0], ba[1], 18, 17); ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.moveTo(0, hipY); ctx.lineTo(sx, sy); ctx.stroke();
+    ctx.beginPath(); limb(0, hipY, fl[0], fl[1], 22, 22); limb(sx, sy + 2, fa[0], fa[1], 18, 17); ctx.stroke();
+    ctx.fillStyle = '#0d1230'; ctx.beginPath(); ctx.arc(hdx, hdy, 11.5, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(hdx + 5, hdy - 1.5, 1.8, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function hud(x, w, hp, right, col, label, wins) {
+    ctx.fillStyle = 'rgba(0,0,0,.42)'; rr(x, 16, w, 20, 8); ctx.fill();
+    var pw = Math.max(0, w * hp / 100);
+    if (pw > 0) { ctx.fillStyle = hp > 30 ? col : '#ffb02e'; rr(right ? x + w - pw : x, 16, pw, 20, 8); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; rr(x, 16, w, 20, 8); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '700 13px system-ui'; ctx.textAlign = right ? 'right' : 'left'; ctx.fillText(label, right ? x + w : x, 54);
+    for (var k = 0; k < S.WINS; k++) { ctx.beginPath(); ctx.arc(right ? x + w - 8 - k * 18 : x + 8 + k * 18, 68, 6, 0, 7); ctx.fillStyle = k < wins ? '#ffd23f' : 'rgba(255,255,255,.2)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+  }
+  function big(t, y, sz) { ctx.font = '900 ' + sz + 'px system-ui'; ctx.textAlign = 'center'; ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(10,16,40,.85)'; ctx.strokeText(t, W / 2, y); ctx.fillStyle = '#fff'; ctx.fillText(t, W / 2, y); }
+  function label(i) { var p = pl[i]; if (!p) return ''; return (p.e >= 0 ? S.rankOf(p.e).ic + ' ' : '🤖 ') + p.n + (i === slot ? ' (Bạn)' : ''); }
+
+  function frame(now) {
+    if (!running) return;
+    requestAnimationFrame(frame);
+    if (mode === 'bot') tickBot(now);
+    cur = mode === 'online' || mode === 'ended' ? viewOnline(now) : mode === 'bot' ? viewBot() : null;
+    window.__bk = { mode: mode, view: cur, slot: slot, me: me };
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (bgc) ctx.drawImage(bgc, 0, 0); else ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(SX, 0, 0, SX, 0, 0);
+    if (!cur) return;
+    ctx.save();
+    if (shake > .2) { ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .84; }
+    drawFighter(cur.f[0], 0, now, PAL[pl[0].c]); drawFighter(cur.f[1], 1, now, PAL[pl[1].c]);
+    for (var i = fx.length - 1; i >= 0; i--) {
+      var p = fx[i], a = p.life / 20; p.life--;
+      if (p.life <= 0) { fx.splice(i, 1); continue; }
+      ctx.save(); ctx.translate(p.x, p.y); ctx.globalAlpha = a; ctx.strokeStyle = p.blk ? '#9ad1ff' : '#ffe066'; ctx.lineWidth = 3; ctx.beginPath();
+      for (var k = 0; k < 8; k++) { var an = k * Math.PI / 4 + p.life * .05, r1 = (p.blk ? 5 : 9) + (20 - p.life) * 1.1; ctx.moveTo(Math.cos(an) * r1, Math.sin(an) * r1); ctx.lineTo(Math.cos(an) * (r1 + 9), Math.sin(an) * (r1 + 9)); }
+      ctx.stroke();
+      if (!p.blk) { ctx.fillStyle = '#fff'; ctx.font = '800 15px system-ui'; ctx.textAlign = 'center'; ctx.fillText('-' + p.d, 0, -22 - (20 - p.life)); }
+      ctx.restore();
+    }
+    ctx.restore();
+    hud(20, 360, cur.f[0].hp, false, PAL[pl[0].c], label(0), cur.f[0].wins);
+    hud(520, 360, cur.f[1].hp, true, PAL[pl[1].c], label(1), cur.f[1].wins);
+    ctx.fillStyle = '#fff'; ctx.font = '800 30px system-ui'; ctx.textAlign = 'center';
+    if (cur.phase === 'fight') ctx.fillText(Math.ceil(cur.timer / 60), W / 2, 40);
+    ctx.font = '600 12px system-ui'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillText('HIỆP ' + Math.min(cur.round, 5), W / 2, 58);
+    if (cur.phase === 'count') big(Math.ceil(cur.timer / 50) + '', 220, 110);
+    else if (cur.phase === 'fight' && cur.timer > 3600 - 45) big('ĐÁNH!', 220, 90);
+    else if (cur.phase === 'roundend') big(cur.rw < 0 ? 'HÒA' : (cur.f[0].hp <= 0 || cur.f[1].hp <= 0 ? 'K.O.!' : 'HẾT GIỜ'), 220, 100);
+    var fin = cur.phase === 'matchend';
+    if (fin && !endShown) {
+      endShown = true; var win = cur.winner, you = slot;
+      showEnd(win === you ? '🏆 BẠN THẮNG!' : 'BẠN THUA', '', mode === 'bot' ? 'Đấu với máy không tính elo.' : (rated ? '' : 'Trận cùng IP nên không tính elo.'), true);
+      fillEnd();
+    } else if (!fin && endShown && mode !== 'ended') { endShown = false; $('#end').classList.remove('on'); }
+  }
+  function startLoop() { if (!running) { running = true; requestAnimationFrame(frame); } }
+  function stopLoop() { running = false; }
+
+  connect();
+})();
+</script>
+</body>
+</html>
