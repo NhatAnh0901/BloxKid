@@ -5,7 +5,8 @@
   var W = 900, GROUND = 380, GRAV = 0.55, SPEED = 4.2, JUMP = -11.5;
   var COUNTDOWN = 150, ROUNDEND = 150, ROUND_TIME = 60 * 60, WINS = 2, MAXROUND = 5;
   // Một đòn đấm duy nhất. stun = 6 nhịp = 0,1 giây
-  var PUNCH = { start: 4, active: 3, rec: 10, dmg: 9, reach: 64, kb: 5, stun: 6 };
+  var PUNCH = { start: 4, active: 3, rec: 10, dmg: 9, reach: 60, kb: 5, stun: 6 };
+  var LUNGE = 1.8;                              // khi đấm, người chơi lao tới trước một chút
   var BUF = 6;                                   // nhớ phím đánh 6 nhịp (0,1s) để bấm không bị "nuốt"
   // Bit đầu vào: trái, phải, nhảy, đánh (xung 1 nhịp), đỡ
   var IN = { L: 1, R: 2, U: 4, P: 8, B: 16 };
@@ -34,13 +35,13 @@
     if (o.act) {
       o.t++;
       if (o.t >= PUNCH.start + PUNCH.active + PUNCH.rec) { o.act = 0; o.t = 0; o.hit = false; }
-      if (onG) o.vx *= 0.7;
+      if (onG) o.vx = o.t <= PUNCH.start + 1 ? o.face * LUNGE : o.vx * 0.6;
       o.block = false;
       return;
     }
     o.block = false;
     if (!fight) { o.vx = 0; return; }
-    if (o.buf > 0) { o.act = 1; o.t = 0; o.hit = false; o.buf = 0; if (onG) o.vx *= 0.5; return; }
+    if (o.buf > 0) { o.act = 1; o.t = 0; o.hit = false; o.buf = 0; if (onG) o.vx = o.face * LUNGE; return; }
     if (onG && (inp & IN.B)) { o.block = true; o.vx = 0; }
     else {
       var d = ((inp & IN.R) ? 1 : 0) - ((inp & IN.L) ? 1 : 0);

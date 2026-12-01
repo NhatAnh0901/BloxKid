@@ -37,6 +37,21 @@ npm install
 DEV=1 node server.js     # mở http://localhost:8080
 ```
 
+## Cập nhật bản mới lên GitHub
+Vào repo → **Add file → Upload files**, kéo 3 file `index.html`, `sim.js`, `server.js` vào (trùng tên sẽ ghi đè) → Commit. Render tự deploy lại sau 1–2 phút.
+Nhờ đã bật sao lưu (mục 4) nên tài khoản và elo không mất khi deploy lại.
+
+## Tính năng
+- Điều khiển: **A/D** tiến lùi, **chuột trái** đánh (người đánh lao tới một chút), **chuột phải hoặc S** đỡ đòn, **W/Space** nhảy. Trúng đòn thì choáng 0,1 giây.
+- Tài khoản, elo + rank theo bảng, bảng xếp hạng top 50, danh sách online / đang ghép trận, chat chung.
+- **UID**: mỗi người chơi có một UID 8 số (xem ở Hồ sơ, bấm "Sao chép"). Tài khoản cũ tự được cấp UID khi server khởi động bản mới.
+- **Kết bạn**: tab "Bạn bè" → nhập UID → đối phương nhận lời mời và đồng ý/từ chối (nếu hai người cùng gửi cho nhau thì tự thành bạn). Bấm "Mời" để rủ bạn đang online vào trận giao hữu (không tính elo). Bấm vào tên ai đó ở danh sách để xem hồ sơ nhỏ và kết bạn.
+- **Hồ sơ**: nút "🎨 Tùy chỉnh" đổi avatar (24 biểu tượng × 8 màu nền), màu người que, kiểu thân (mảnh/chuẩn/dày) và phụ kiện (băng đô, mũ, vương miện, kính râm, khăn ninja, tóc nhọn), có xem trước. Đối thủ thấy đúng nhân vật của bạn trong trận.
+- Đấu với máy có 3 mức: Dễ / Thường / Khó (không tính elo).
+- **Phòng riêng**: hai người nhập cùng một mã (3–8 ký tự) để đấu với nhau, là trận giao hữu không tính elo.
+- **Kết nối lại giữa trận**: rớt mạng thì trận tạm dừng 15 giây chờ người đó quay lại, quá hạn thì bị xử thua.
+- Âm thanh tạo bằng WebAudio (nút 🔊 để tắt/bật), báo "LÊN HẠNG / Xuống hạng" khi kết thúc trận.
+
 ## Công thức elo
 - Kỳ vọng thắng `E = 1 / (1 + 10^((elo_đối_thủ − elo_mình)/400))`, thay đổi `Δ = K × (kết_quả − E)`.
 - `K` = 40 trong 10 trận đầu, 32 khi dưới 1200 elo, 24 khi dưới 2000, 16 từ 2000 trở lên.

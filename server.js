@@ -1,4 +1,5 @@
 // Bloxkid v2 - server: tài khoản, ghép trận, elo, bảng xếp hạng, chat, online/hàng chờ.
+// © 2026 By: Ng Trung Nhat Anh. Mọi quyền được bảo lưu.
 // Chạy: npm i && node server.js   (cổng lấy từ biến PORT)
 // Server cũng phục vụ luôn index.html và sim.js nên chỉ cần deploy 1 chỗ.
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -21,6 +22,18 @@ let db = { accounts: {}, regs: {} };
 const dbFile = path.join(DATA_DIR, 'db.json');
 let dirty = false;
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(dbFile, 'utf8'))); } catch (e) { /* lần đầu */ }
+// UID: mã số 8 chữ số, duy nhất cho mỗi người chơi, dùng để kết bạn
+const uidMap = new Map();
+function newUid() { let u; do { u = String(10000000 + crypto.randomInt(90000000)); } while (uidMap.has(u)); return u; }
+function indexAccounts() {
+  uidMap.clear();
+  for (const a of Object.values(db.accounts)) if (a.uid) uidMap.set(a.uid, a);
+  for (const a of Object.values(db.accounts)) {      // tài khoản cũ chưa có UID/bạn bè/avatar thì bổ sung
+    if (!a.uid) { a.uid = newUid(); uidMap.set(a.uid, a); dirty = true; }
+    if (!a.friends) a.friends = []; if (!a.reqs) a.reqs = [];
+    if (a.av == null) a.av = 0; if (a.mdl == null) a.mdl = 0;
+  }
+}
 function saveLocal() {
   try { fs.mkdirSync(DATA_DIR, { recursive: true }); const t = dbFile + '.tmp'; fs.writeFileSync(t, JSON.stringify(db)); fs.renameSync(t, dbFile); } catch (e) { console.log('save fail', e.message); }
 }
@@ -64,23 +77,48 @@ const rooms = new Set();
 let lobbyDirty = true, lbDirty = true, lbVer = 0, lbTop = [], lbPos = new Map();
 const chatLog = [];
 const fails = new Map();             // ip -> {n, t} chống dò mật khẩu
+const pending = new Map();           // tên thường -> phòng đang chờ người chơi kết nối lại
+const GRACE = 15000;                 // 15 giây để kết nối lại giữa trận
 
 function rebuildLb() {
   const arr = Object.values(db.accounts).filter((a) => a.games > 0 || a.elo !== SF.START_ELO)
     .sort((a, b) => b.elo - a.elo || b.w - a.w || a.created - b.created);
-  lbTop = arr.slice(0, 50).map((a) => [a.name, a.elo, a.w, a.l]);
+  lbTop = arr.slice(0, 50).map((a) => [a.name, a.elo, a.w, a.l, a.uid, a.av]);
   lbPos = new Map(); arr.forEach((a, i) => lbPos.set(a.name.toLowerCase(), i + 1));
   lbVer++; lbDirty = false;
 }
-const stateCode = (ws) => ws.st === 'match' ? 2 : ws.st === 'queue' ? 1 : ws.st === 'bot' ? 3 : 0;
+const stateCode = (ws) => ws.st === 'match' ? 2 : ws.st === 'queue' ? 1 : ws.st === 'bot' ? 3 : ws.st === 'priv' ? 4 : 0;
+const priv = new Map();              // mã phòng riêng -> ws đang chờ bạn
+function clearPriv(ws) { if (ws.pcode) { if (priv.get(ws.pcode) === ws) priv.delete(ws.pcode); ws.pcode = null; if (ws.st === 'priv') ws.st = 'lobby'; lobbyDirty = true; } }
+
+// ---------- bạn bè ----------
+function wsOf(acct) { return online.get(acct.name.toLowerCase()); }
+function friendsMsg(ws) {
+  const u = ws.u;
+  const f = u.friends.map((id) => uidMap.get(id)).filter(Boolean).map((a) => { const w = wsOf(a); return [a.uid, a.name, a.elo, w ? stateCode(w) : -1, a.av]; });
+  const r = u.reqs.map((id) => uidMap.get(id)).filter(Boolean).map((a) => [a.uid, a.name, a.av]);
+  return { t: 'friends', f: f, r: r };
+}
+function sendFriends(ws) { if (ws && ws.u && ws.readyState === 1) { const m = JSON.stringify(friendsMsg(ws)); ws.fh = m; ws.send(m); } }
+const fmsg = (ws, m, ok, extra) => send(ws, Object.assign({ t: 'fmsg', m: m, ok: ok ? 1 : 0 }, extra || {}));
+function befriend(a, b) {
+  if (!a.friends.includes(b.uid)) a.friends.push(b.uid); if (!b.friends.includes(a.uid)) b.friends.push(a.uid);
+  a.reqs = a.reqs.filter((x) => x !== b.uid); b.reqs = b.reqs.filter((x) => x !== a.uid);
+}
+function joinPriv(ws, code) {                        // vào phòng riêng: đã có người chờ thì bắt đầu trận giao hữu
+  leaveRoom(ws); leaveQueue(ws);
+  const other = priv.get(code);
+  if (other && other !== ws && other.readyState === 1 && other.u) { priv.delete(code); other.pcode = null; startRoom(other, ws, true); }
+  else { priv.set(code, ws); ws.pcode = code; ws.st = 'priv'; lobbyDirty = true; }
+}
 
 function broadcastLobby() {
   if (lbDirty) rebuildLb();
-  const on = [...online.values()].slice(0, 100).map((w) => [w.u.name, w.u.elo, stateCode(w)]);
+  const on = [...online.values()].slice(0, 100).map((w) => [w.u.name, w.u.elo, stateCode(w), w.u.uid, w.u.av]);
   const msg = JSON.stringify({ t: 'lobby', n: online.size, on: on, q: queue.map((w) => w.u.name) });
   for (const w of online.values()) {
     if (w.st === 'match') continue;
-    if (w.readyState === 1) w.send(msg);
+    if (w.readyState === 1) { w.send(msg); const fm = JSON.stringify(friendsMsg(w)); if (fm !== w.fh) { w.fh = fm; w.send(fm); } }
     if (w.lbVer !== lbVer) { w.lbVer = lbVer; send(w, { t: 'lb', top: lbTop, pos: lbPos.get(w.u.name.toLowerCase()) || 0 }); }
   }
   lobbyDirty = false;
@@ -90,8 +128,13 @@ setInterval(() => { if (lobbyDirty || lbDirty) broadcastLobby(); }, 2000);
 // ---------- phiên đăng nhập ----------
 function dropSession(ws) {
   if (!ws.u) return;
-  leaveQueue(ws); leaveRoom(ws, true);
-  const k = ws.u.name.toLowerCase();
+  leaveQueue(ws);
+  const k = ws.u.name.toLowerCase(), r = ws.room;
+  if (r && !r.done && r.g.phase !== 'matchend') {
+    // mất kết nối giữa trận: tạm dừng trận, giữ chỗ GRACE giây; hết hạn mà chưa quay lại thì xử thua
+    r.dc[ws.slot] = now() + GRACE; pending.set(k, r); ws.room = null;
+    const o = r.p[1 - ws.slot]; if (o && o.readyState === 1) send(o, { t: 'oppdc', s: GRACE / 1000 });
+  } else leaveRoom(ws, true);
   if (online.get(k) === ws) online.delete(k);
   const m = ipDev.get(ws.ip);
   if (m && m.get(ws.dev) === ws) { m.delete(ws.dev); if (!m.size) ipDev.delete(ws.ip); }
@@ -124,7 +167,8 @@ async function auth(ws, m) {
       const salt = crypto.randomBytes(16).toString('hex');
       const hash = (await scrypt(pass, salt)).toString('hex');
       if (db.accounts[key]) return authErr(ws, 'Tên vừa bị người khác dùng, hãy chọn tên khác.');
-      acct = db.accounts[key] = { name: name, salt: salt, hash: hash, elo: SF.START_ELO, w: 0, l: 0, games: 0, color: 0, created: now(), tk: [] };
+      acct = db.accounts[key] = { name: name, salt: salt, hash: hash, elo: SF.START_ELO, w: 0, l: 0, games: 0, color: 0, created: now(), tk: [], uid: newUid(), av: 0, mdl: 0, friends: [], reqs: [] };
+      uidMap.set(acct.uid, acct);
       list.push(now()); db.regs[ws.ip] = list; lbDirty = true;
     } else {
       const h = await scrypt(pass, acct.salt);
@@ -153,23 +197,37 @@ async function auth(ws, m) {
   const tok = crypto.randomBytes(24).toString('hex');
   acct.tk = (acct.tk || []).concat(sha(tok)).slice(-5);
   dirty = true; lobbyDirty = true;
-  send(ws, { t: 'authed', name: acct.name, elo: acct.elo, w: acct.w, l: acct.l, games: acct.games, color: acct.color, token: tok, chat: chatLog });
+  send(ws, { t: 'authed', name: acct.name, elo: acct.elo, w: acct.w, l: acct.l, games: acct.games, color: acct.color, uid: acct.uid, av: acct.av, mdl: acct.mdl, token: tok, chat: chatLog });
+  sendFriends(ws);
+  // quay lại trận đang chờ
+  const pr = pending.get(key);
+  if (pr && rooms.has(pr)) {
+    const s = pr.acct[0] === acct ? 0 : 1;
+    if (pr.dc[s]) {
+      pr.p[s] = ws; pr.dc[s] = 0; pending.delete(key); ws.room = pr; ws.slot = s; ws.st = 'match';
+      pr.inp[s] = 0; pr.prev[s] = 0; lobbyDirty = true;
+      send(ws, { t: 'start', you: s, p: info(pr), rated: pr.rated, resume: true });
+      const o = pr.p[1 - s]; if (o && o.readyState === 1) send(o, { t: 'oppback' });
+    }
+  } else if (pr) pending.delete(key);
   broadcastLobby();
 }
 
 // ---------- ghép trận ----------
-function leaveQueue(ws) { const n = queue.length; queue = queue.filter((x) => x !== ws); if (n !== queue.length) lobbyDirty = true; if (ws.st === 'queue') ws.st = 'lobby'; }
+function leaveQueue(ws) { clearPriv(ws); const n = queue.length; queue = queue.filter((x) => x !== ws); if (n !== queue.length) lobbyDirty = true; if (ws.st === 'queue') ws.st = 'lobby'; }
 
 function colorsFor(a, b) {
-  const ca = a.u.color | 0; let cb = b.u.color | 0;
+  const ca = a.color | 0; let cb = b.color | 0;
   if (cb === ca) cb = (ca + 1) % 8;
   return [ca, cb];
 }
-function info(r) { const c = colorsFor(r.p[0], r.p[1]); return r.p.map((w, i) => ({ n: w.u.name, e: w.u.elo, c: c[i] })); }
+// Dùng r.acct (tài khoản) thay vì ws.u vì ws.u bị xoá khi người chơi rớt mạng
+function info(r) { const c = colorsFor(r.acct[0], r.acct[1]); return r.acct.map((u, i) => ({ n: u.name, e: u.elo, c: c[i], a: u.av, m: u.mdl })); }
 
-function startRoom(a, b) {
-  const r = { p: [a, b], inp: [0, 0], prev: [0, 0], pulse: [false, false], g: SF.newGame(a.u.name, b.u.name), rematch: [false, false], done: false,
-    rated: RATE_SAME_IP || a.ip !== b.ip };
+function startRoom(a, b, friendly) {
+  clearPriv(a); clearPriv(b);
+  const r = { p: [a, b], acct: [a.u, b.u], inp: [0, 0], prev: [0, 0], pulse: [false, false], dc: [0, 0], g: SF.newGame(a.u.name, b.u.name), rematch: [false, false], done: false,
+    rated: !friendly && (RATE_SAME_IP || a.ip !== b.ip) };
   rooms.add(r); a.room = b.room = r; a.slot = 0; b.slot = 1; a.st = b.st = 'match'; lobbyDirty = true;
   const pi = info(r);
   send(a, { t: 'start', you: 0, p: pi, rated: r.rated }); send(b, { t: 'start', you: 1, p: pi, rated: r.rated });
@@ -184,8 +242,8 @@ function tryMatch() {
 }
 function applyElo(r, w) {
   if (r.done) return; r.done = true;
-  const A = r.p[0].u, B = r.p[1].u;
-  const res = [{ t: 'res', w: w, rated: r.rated }, { t: 'res', w: w, rated: r.rated }];
+  const A = r.acct[0], B = r.acct[1];
+  const res =[{ t: 'res', w: w, rated: r.rated }, { t: 'res', w: w, rated: r.rated }];
   if (r.rated) {
     const dA = SF.eloDelta(A.elo, B.elo, A.games, w === 0), dB = SF.eloDelta(B.elo, A.elo, B.games, w === 1);
     A.elo += dA; B.elo += dB; A.games++; B.games++;
@@ -196,6 +254,12 @@ function applyElo(r, w) {
   r.p.forEach((p, i) => { if (p.readyState === 1) send(p, res[i]); });
 }
 function endRoom(r) { rooms.delete(r); r.p.forEach((p) => { if (p.room === r) { p.room = null; if (p.st === 'match') p.st = 'lobby'; } }); lobbyDirty = true; }
+function expireDc(r, s) {
+  pending.delete(r.acct[s].name.toLowerCase()); r.dc[s] = 0;
+  if (!r.done && r.g.phase !== 'matchend') applyElo(r, 1 - s);     // rớt mạng quá hạn = thua
+  const o = r.p[1 - s]; endRoom(r);
+  if (o && o.readyState === 1 && o.u) send(o, { t: 'left' });
+}
 function leaveRoom(ws, closing) {
   const r = ws.room; if (!r) return;
   const other = r.p[1 - ws.slot];
@@ -212,6 +276,11 @@ setInterval(() => {
   while (acc >= 1000 / 60) {
     acc -= 1000 / 60;
     for (const r of rooms) {
+      if (r.dc[0] || r.dc[1]) {                      // có người rớt mạng: tạm dừng trận, hết hạn thì xử thua
+        const t = now();
+        for (let s = 0; s < 2; s++) if (r.dc[s] && t > r.dc[s]) { expireDc(r, s); break; }
+        continue;
+      }
       const i0 = (r.inp[0] & ~8) | (r.pulse[0] ? 8 : 0), i1 = (r.inp[1] & ~8) | (r.pulse[1] ? 8 : 0);
       r.pulse[0] = r.pulse[1] = false;
       SF.step(r.g, i0, i1);
@@ -251,6 +320,57 @@ wss.on('connection', (ws, req) => {
       case 'join':
         if (ws.st === 'match') return;
         leaveRoom(ws); leaveQueue(ws); ws.st = 'queue'; queue.push(ws); lobbyDirty = true; tryMatch(); break;
+      case 'room': {                                   // phòng riêng: hai người nhập cùng mã sẽ vào chung trận giao hữu
+        if (ws.st === 'match') return;
+        const code = String(m.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+        if (code.length < 3) return;
+        joinPriv(ws, code);
+        break;
+      }
+      case 'prof': {                                   // đổi avatar (0–191), model nhân vật (0–20), màu (0–7)
+        const av = m.av | 0, md = m.mdl | 0, c = m.c | 0;
+        if (av < 0 || av > 191 || md < 0 || md > 20 || c < 0 || c > 7) return;
+        ws.u.av = av; ws.u.mdl = md; ws.u.color = c; dirty = true; lbDirty = true; lobbyDirty = true; break;
+      }
+      case 'fadd': {                                   // gửi lời mời kết bạn bằng UID
+        const uid = String(m.uid || '').replace(/\D/g, '').slice(0, 8), me = ws.u, t = uidMap.get(uid);
+        if (!t) return fmsg(ws, 'Không tìm thấy UID này.', 0);
+        if (t === me) return fmsg(ws, 'Đó là UID của chính bạn.', 0);
+        if (me.friends.includes(uid)) return fmsg(ws, 'Hai bạn đã là bạn bè rồi.', 0);
+        if (me.reqs.includes(uid)) { befriend(me, t); dirty = true; fmsg(ws, 'Đã trở thành bạn bè với ' + t.name + '!', 1); sendFriends(ws); sendFriends(wsOf(t)); return; }
+        if (t.reqs.includes(me.uid)) return fmsg(ws, 'Bạn đã gửi lời mời rồi, hãy đợi ' + t.name + ' chấp nhận.', 0);
+        if (t.reqs.length >= 30 || me.friends.length >= 50) return fmsg(ws, 'Danh sách đã đầy.', 0);
+        t.reqs.push(me.uid); dirty = true; fmsg(ws, 'Đã gửi lời mời kết bạn tới ' + t.name + '.', 1); sendFriends(wsOf(t)); break;
+      }
+      case 'fresp': {                                  // chấp nhận / từ chối lời mời
+        const uid = String(m.uid || ''), me = ws.u, t = uidMap.get(uid);
+        if (!t || !me.reqs.includes(uid)) return;
+        if (m.ok) { if (me.friends.length >= 50) return fmsg(ws, 'Danh sách bạn bè đã đầy.', 0); befriend(me, t); fmsg(ws, 'Đã kết bạn với ' + t.name + '.', 1); }
+        else me.reqs = me.reqs.filter((x) => x !== uid);
+        dirty = true; sendFriends(ws); sendFriends(wsOf(t)); break;
+      }
+      case 'fdel': {
+        const uid = String(m.uid || ''), me = ws.u, t = uidMap.get(uid);
+        me.friends = me.friends.filter((x) => x !== uid); if (t) t.friends = t.friends.filter((x) => x !== me.uid);
+        dirty = true; sendFriends(ws); if (t) sendFriends(wsOf(t)); break;
+      }
+      case 'invite': {                                 // mời bạn bè đấu: tạo phòng riêng và gửi lời mời cho bạn
+        const t = uidMap.get(String(m.uid || '')), me = ws.u, tn = now();
+        if (ws.st === 'match') return;
+        if (!t || !me.friends.includes(t.uid)) return fmsg(ws, 'Chỉ mời được bạn bè.', 0);
+        if (tn - (ws.lastInv || 0) < 3000) return; ws.lastInv = tn;
+        const tw = wsOf(t); if (!tw || tw.st !== 'lobby') return fmsg(ws, t.name + ' đang không rảnh để nhận lời mời.', 0);
+        const code = crypto.randomBytes(4).toString('hex').toUpperCase().slice(0, 6);
+        joinPriv(ws, code);
+        send(tw, { t: 'invite', n: me.name, av: me.av, code: code });
+        fmsg(ws, 'Đã mời ' + t.name + '. Đang chờ bạn ấy đồng ý...', 1, { wait: 1 }); break;
+      }
+      case 'joininv': {
+        const code = String(m.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+        if (ws.st === 'match') return;
+        const o = priv.get(code); if (!o || o === ws || o.readyState !== 1) return fmsg(ws, 'Lời mời đã hết hạn.', 0);
+        joinPriv(ws, code); break;
+      }
       case 'in': {
         const r = ws.room; if (!r) return;
         const k = m.k | 0; if (k < 0 || k > 31) return;
@@ -261,7 +381,7 @@ wss.on('connection', (ws, req) => {
         const r = ws.room; if (!r || r.g.phase !== 'matchend') return;
         r.rematch[ws.slot] = true; const o = r.p[1 - ws.slot]; if (o) send(o, { t: 'again' });
         if (r.rematch[0] && r.rematch[1]) {
-          r.g = SF.newGame(r.p[0].u.name, r.p[1].u.name); r.inp = [0, 0]; r.prev = [0, 0]; r.rematch = [false, false]; r.done = false;
+          r.g = SF.newGame(r.acct[0].name, r.acct[1].name); r.inp = [0, 0]; r.prev = [0, 0]; r.rematch = [false, false]; r.done = false;
           const pi = info(r); r.p.forEach((p, i) => send(p, { t: 'start', you: i, p: pi, rated: r.rated }));
         }
         break;
@@ -275,7 +395,7 @@ wss.on('connection', (ws, req) => {
         const t = now(); if (t - ws.lastChat < 1000) return;
         const text = String(m.m || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120); if (!text) return;
         ws.lastChat = t;
-        const o = { t: 'chat', n: ws.u.name, e: ws.u.elo, m: text, ts: t };
+        const o = { t: 'chat', n: ws.u.name, e: ws.u.elo, av: ws.u.av, m: text, ts: t };
         chatLog.push(o); if (chatLog.length > 40) chatLog.shift();
         const s = JSON.stringify(o); for (const w of online.values()) if (w.readyState === 1) w.send(s);
         break;
@@ -288,4 +408,4 @@ wss.on('connection', (ws, req) => {
 setInterval(() => wss.clients.forEach((c) => { c.cnt = 0; }), 1000);
 setInterval(() => wss.clients.forEach((c) => { if (!c.alive) { c.terminate(); return; } c.alive = false; c.ping(); }), 20000);
 
-backupPull().finally(() => server.listen(PORT, () => console.log('bloxkid server on :' + PORT, DEV ? '(DEV)' : '')));
+backupPull().finally(() => { indexAccounts(); server.listen(PORT, () => console.log('bloxkid server on :' + PORT, DEV ? '(DEV)' : '')); });
