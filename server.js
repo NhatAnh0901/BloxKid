@@ -5,7 +5,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const WebSocket = require('ws');
 const SF = require('./sim.js');
-const PM = 8 | 32 | 64 | 128;                  // bit xung: đánh, lướt, đấm mạnh, hồi máu
+const PM = 8 | 32 | 64 | 128 | 256;                  // bit xung: đánh, lướt, đấm mạnh, hồi máu
 
 const PORT = process.env.PORT || 8080;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -32,7 +32,7 @@ function indexAccounts() {
   for (const a of Object.values(db.accounts)) {      // tài khoản cũ chưa có UID/bạn bè/avatar thì bổ sung
     if (!a.uid) { a.uid = newUid(); uidMap.set(a.uid, a); dirty = true; }
     if (!a.friends) a.friends = []; if (!a.reqs) a.reqs = [];
-    if (a.av == null) a.av = 0; if (a.mdl == null) a.mdl = 0;
+    if (a.av == null) a.av = 0; if (a.mdl == null) a.mdl = 0; if (a.wp == null) a.wp = 0; if (!a.hist) a.hist = []; if (!a.ach) a.ach = []; if (a.streak == null) a.streak = 0; if (a.best == null) a.best = 0;
   }
 }
 function saveLocal() {
@@ -102,7 +102,13 @@ function friendsMsg(ws) {
 }
 function sendFriends(ws) { if (ws && ws.u && ws.readyState === 1) { const m = JSON.stringify(friendsMsg(ws)); ws.fh = m; ws.send(m); } }
 const fmsg = (ws, m, ok, extra) => send(ws, Object.assign({ t: 'fmsg', m: m, ok: ok ? 1 : 0 }, extra || {}));
+function grantAch(u, ids) {                          // cấp huy hiệu mới và báo cho người chơi đang online
+  u.ach = u.ach || []; const nw = ids.filter((id, i) => !u.ach.includes(id) && ids.indexOf(id) === i);
+  if (!nw.length) return; u.ach.push(...nw); dirty = true;
+  const w = wsOf(u); if (w && w.readyState === 1) send(w, { t: 'ach', ids: nw });
+}
 function befriend(a, b) {
+  grantAch(a, ['social']); grantAch(b, ['social']);
   if (!a.friends.includes(b.uid)) a.friends.push(b.uid); if (!b.friends.includes(a.uid)) b.friends.push(a.uid);
   a.reqs = a.reqs.filter((x) => x !== b.uid); b.reqs = b.reqs.filter((x) => x !== a.uid);
 }
@@ -168,7 +174,7 @@ async function auth(ws, m) {
       const salt = crypto.randomBytes(16).toString('hex');
       const hash = (await scrypt(pass, salt)).toString('hex');
       if (db.accounts[key]) return authErr(ws, 'Tên vừa bị người khác dùng, hãy chọn tên khác.');
-      acct = db.accounts[key] = { name: name, salt: salt, hash: hash, elo: SF.START_ELO, w: 0, l: 0, games: 0, color: 0, created: now(), tk: [], uid: newUid(), av: 0, mdl: 0, friends: [], reqs: [] };
+      acct = db.accounts[key] = { name: name, salt: salt, hash: hash, elo: SF.START_ELO, w: 0, l: 0, games: 0, color: 0, created: now(), tk: [], uid: newUid(), av: 0, mdl: 0, wp: 0, hist: [], streak: 0, best: 0, ach: [], friends: [], reqs: [] };
       uidMap.set(acct.uid, acct);
       list.push(now()); db.regs[ws.ip] = list; lbDirty = true;
     } else {
@@ -198,7 +204,7 @@ async function auth(ws, m) {
   const tok = crypto.randomBytes(24).toString('hex');
   acct.tk = (acct.tk || []).concat(sha(tok)).slice(-5);
   dirty = true; lobbyDirty = true;
-  send(ws, { t: 'authed', name: acct.name, elo: acct.elo, w: acct.w, l: acct.l, games: acct.games, color: acct.color, uid: acct.uid, av: acct.av, mdl: acct.mdl, token: tok, chat: chatLog });
+  send(ws, { t: 'authed', name: acct.name, elo: acct.elo, w: acct.w, l: acct.l, games: acct.games, color: acct.color, uid: acct.uid, av: acct.av, mdl: acct.mdl, wp: acct.wp | 0, ach: acct.ach || [], hist: acct.hist || [], streak: acct.streak | 0, best: acct.best | 0, token: tok, chat: chatLog });
   sendFriends(ws);
   // quay lại trận đang chờ
   const pr = pending.get(key);
@@ -207,7 +213,7 @@ async function auth(ws, m) {
     if (pr.dc[s]) {
       pr.p[s] = ws; pr.dc[s] = 0; pending.delete(key); ws.room = pr; ws.slot = s; ws.st = 'match';
       pr.inp[s] = 0; pr.prev[s] = 0; lobbyDirty = true;
-      send(ws, { t: 'start', you: s, p: info(pr), rated: pr.rated, resume: true });
+      send(ws, { t: 'start', you: s, p: info(pr), rated: pr.rated, map: pr.map, resume: true });
       const o = pr.p[1 - s]; if (o && o.readyState === 1) send(o, { t: 'oppback' });
     }
   } else if (pr) pending.delete(key);
@@ -223,15 +229,15 @@ function colorsFor(a, b) {
   return [ca, cb];
 }
 // Dùng r.acct (tài khoản) thay vì ws.u vì ws.u bị xoá khi người chơi rớt mạng
-function info(r) { const c = colorsFor(r.acct[0], r.acct[1]); return r.acct.map((u, i) => ({ n: u.name, e: u.elo, c: c[i], a: u.av, m: u.mdl })); }
+function info(r) { const c = colorsFor(r.acct[0], r.acct[1]); return r.acct.map((u, i) => ({ n: u.name, e: u.elo, c: c[i], a: u.av, m: u.mdl, w: SF.usableWeapon(u.wp, u.elo) })); }
 
 function startRoom(a, b, friendly) {
   clearPriv(a); clearPriv(b);
-  const r = { p: [a, b], acct: [a.u, b.u], inp: [0, 0], prev: [0, 0], pulse: [0, 0], dc: [0, 0], g: SF.newGame(a.u.name, b.u.name), rematch: [false, false], done: false,
-    rated: !friendly && (RATE_SAME_IP || a.ip !== b.ip) };
+  const r = { p: [a, b], acct: [a.u, b.u], inp: [0, 0], prev: [0, 0], pulse: [0, 0], dc: [0, 0], g: SF.newGame(a.u.name, b.u.name, SF.usableWeapon(a.u.wp, a.u.elo), SF.usableWeapon(b.u.wp, b.u.elo)), rematch: [false, false], done: false,
+    rated: !friendly && (RATE_SAME_IP || a.ip !== b.ip), map: Math.floor(Math.random() * SF.MAPS.length) };
   rooms.add(r); a.room = b.room = r; a.slot = 0; b.slot = 1; a.st = b.st = 'match'; lobbyDirty = true;
   const pi = info(r);
-  send(a, { t: 'start', you: 0, p: pi, rated: r.rated }); send(b, { t: 'start', you: 1, p: pi, rated: r.rated });
+  send(a, { t: 'start', you: 0, p: pi, rated: r.rated, map: r.map }); send(b, { t: 'start', you: 1, p: pi, rated: r.rated, map: r.map });
 }
 function tryMatch() {
   while (queue.length >= 2) {
@@ -250,8 +256,29 @@ function applyElo(r, w) {
     A.elo += dA; B.elo += dB; A.games++; B.games++;
     if (w === 0) { A.w++; B.l++; } else { B.w++; A.l++; }
     res[0].d = dA; res[0].e = A.elo; res[1].d = dB; res[1].e = B.elo;
-    dirty = true; lbDirty = true; lobbyDirty = true;
+    lbDirty = true; lobbyDirty = true;
   }
+  const ts = now();                                  // lịch sử 10 trận gần nhất + chuỗi thắng
+  [A, B].forEach((u, i) => {
+    const won = w === i; u.hist = u.hist || [];
+    u.hist.unshift([(i ? A : B).name, won ? 1 : 0, r.rated ? res[i].d : 0, r.rated ? 1 : 0, r.g.f[i].w | 0, r.g.f[1 - i].w | 0, ts]);
+    if (u.hist.length > 10) u.hist.length = 10;
+    if (r.rated) { if (won) { u.streak = (u.streak | 0) + 1; u.best = Math.max(u.best | 0, u.streak); } else u.streak = 0; }
+    const gain = [], nat = r.g.phase === 'matchend';
+    if (won) {
+      gain.push('first'); u.ww = u.ww || []; const wi = r.g.f[i].w | 0; u.ww[wi] = (u.ww[wi] | 0) + 1;
+      const kinds = u.ww.filter((x) => x > 0).length; if (kinds >= 3) gain.push('arm3'); if (kinds >= SF.WEAPONS.length) gain.push('armall');
+      if (nat && r.g.f[i].wins >= 2 && r.g.f[1 - i].wins === 0) gain.push('flaw');
+      if (nat && r.g.f[i].hp > 0 && r.g.f[i].hp < 10) gain.push('clutch');
+    }
+    if (r.rated) {
+      if (u.w >= 10) gain.push('w10'); if (u.w >= 50) gain.push('w50'); if (u.streak >= 3) gain.push('st3'); if (u.streak >= 5) gain.push('st5');
+      for (const k in SF.ACH_ELO) if (u.elo >= SF.ACH_ELO[k]) gain.push(k);
+    }
+    grantAch(u, gain);
+    res[i].h = u.hist; res[i].sk = u.streak | 0; res[i].bk = u.best | 0;
+  });
+  dirty = true;
   r.p.forEach((p, i) => { if (p.readyState === 1) send(p, res[i]); });
 }
 function endRoom(r) { rooms.delete(r); r.p.forEach((p) => { if (p.room === r) { p.room = null; if (p.st === 'match') p.st = 'lobby'; } }); lobbyDirty = true; }
@@ -329,6 +356,11 @@ wss.on('connection', (ws, req) => {
         break;
       }
       case 'prof': {                                   // đổi avatar (0–191), model nhân vật (0–20), màu (0–7)
+        if (m.wp != null && m.av == null) {              // chỉ đổi vũ khí (0–5)
+          const wp = m.wp | 0; if (wp < 0 || wp >= SF.WEAPONS.length) return;
+          if (SF.usableWeapon(wp, ws.u.elo) !== wp) return fmsg(ws, 'Vũ khí này chỉ dùng được ở rank Bronze (dưới 500 elo).', 0);
+          ws.u.wp = wp; dirty = true; break;
+        }
         const av = m.av | 0, md = m.mdl | 0, c = m.c | 0;
         if (av < 0 || av > 191 || md < 0 || md > 20 || c < 0 || c > 7) return;
         ws.u.av = av; ws.u.mdl = md; ws.u.color = c; dirty = true; lbDirty = true; lobbyDirty = true; break;
@@ -374,7 +406,7 @@ wss.on('connection', (ws, req) => {
       }
       case 'in': {
         const r = ws.room; if (!r) return;
-        const k = m.k | 0; if (k < 0 || k > 255) return;
+        const k = m.k | 0; if (k < 0 || k > 511) return;
         r.pulse[ws.slot] |= k & ~r.prev[ws.slot] & PM;      // đánh = xung, không bị mất khi bấm nhanh
         r.prev[ws.slot] = k; r.inp[ws.slot] = k; break;
       }
@@ -382,8 +414,8 @@ wss.on('connection', (ws, req) => {
         const r = ws.room; if (!r || r.g.phase !== 'matchend') return;
         r.rematch[ws.slot] = true; const o = r.p[1 - ws.slot]; if (o) send(o, { t: 'again' });
         if (r.rematch[0] && r.rematch[1]) {
-          r.g = SF.newGame(r.acct[0].name, r.acct[1].name); r.inp = [0, 0]; r.prev = [0, 0]; r.rematch = [false, false]; r.done = false;
-          const pi = info(r); r.p.forEach((p, i) => send(p, { t: 'start', you: i, p: pi, rated: r.rated }));
+          r.g = SF.newGame(r.acct[0].name, r.acct[1].name, SF.usableWeapon(r.acct[0].wp, r.acct[0].elo), SF.usableWeapon(r.acct[1].wp, r.acct[1].elo)); r.inp = [0, 0]; r.prev = [0, 0]; r.rematch = [false, false]; r.done = false;
+          const pi = info(r); r.p.forEach((p, i) => send(p, { t: 'start', you: i, p: pi, rated: r.rated, map: r.map }));
         }
         break;
       }
@@ -391,6 +423,12 @@ wss.on('connection', (ws, req) => {
       case 'bot': leaveQueue(ws); leaveRoom(ws); ws.st = 'bot'; lobbyDirty = true; break;
       case 'color': {
         const c = m.c | 0; if (c < 0 || c > 7) return; ws.u.color = c; dirty = true; break;
+      }
+      case 'emote': {                                  // biểu cảm nhanh trong trận (phím 1–6)
+        const r = ws.room; if (!r) return; const t = now(); if (t - (ws.lastEmote || 0) < 1200) return;
+        const i = m.i | 0; if (i < 0 || i > 5) return; ws.lastEmote = t;
+        const o = JSON.stringify({ t: 'emote', i: i, s: ws.slot }); r.p.forEach((p) => { if (p && p.readyState === 1) p.send(o); });
+        break;
       }
       case 'chat': {
         const t = now(); if (t - ws.lastChat < 1000) return;

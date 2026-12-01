@@ -43,7 +43,14 @@ Nhờ đã bật sao lưu (mục 4) nên tài khoản và elo không mất khi d
 
 ## Tính năng
 - Điều khiển: **A/D** tiến lùi, **chuột trái** đánh (người đánh lao tới một chút), **chuột phải hoặc S** đỡ đòn, **W/Space** nhảy.
-- **Kỹ năng** (có hồi chiêu, ô hồi chiêu hiện góc dưới màn hình): **Shift** (hoặc K) lướt né, đang lướt thì không bị trúng đòn, hồi 2,5s · **E** (hoặc L) đấm mạnh gây 18 sát thương và choáng 0,3s, ra chiêu chậm hơn, đỡ được, hồi 6s · **R** (hoặc H) đứng yên 0,75s để hồi 14 máu, bị đánh trúng thì hỏng, hồi 15s. Trên điện thoại có 3 nút ⚡ 💥 💚. Trúng đòn thì choáng 0,1 giây.
+- **Vũ khí** (chọn ở sảnh trước khi vào trận, lưu theo tài khoản): 👊 Tay không · 🗡️ Kiếm · 🔨 Búa · 🔱 Giáo · 🔪 Dao găm · 🏹 Cung · 🔫 Súng (mạnh nhất, nhưng **chỉ dùng được khi elo dưới 500, tức rank Bronze**; lên Silver là bị khoá và tự quay về tay không). Mỗi vũ khí có đòn đánh thường riêng (tầm, tốc độ, sát thương khác nhau), **E** = kỹ năng đánh gần riêng, **Q** = kỹ năng đánh xa riêng (bắn đạn bay, nhảy lên là né được, giữ chuột phải/S để đỡ).
+- **Biểu cảm nhanh**: phím **1–6** (hoặc nút bên phải màn hình) hiện bong bóng chat trên đầu: GG, Haha, Hừ, Dễ, Cháy, Chào. Đối thủ thấy ngay.
+- **Combo**: đánh trúng liên tiếp trong 1,3 giây thì hiện "COMBO xN".
+- **Lịch sử đấu**: tab "📜 Lịch sử đấu" ở giữa sảnh lưu 10 trận gần nhất (thắng/thua, đối thủ, vũ khí hai bên, elo ±), kèm chuỗi thắng, kỷ lục chuỗi, tỉ lệ thắng. Lưu cùng tài khoản.
+- **5 bản đồ** ngẫu nhiên mỗi trận (server chọn, hai người thấy giống nhau): Đêm xanh, Hoàng hôn, Rừng đêm (đom đóm), Núi lửa (tàn lửa), Tuyết trắng (tuyết rơi).
+- **15 huy hiệu** (tab "🏅 Huy hiệu"): chiến thắng đầu tiên, 10/50 thắng, chuỗi 3/5, thắng 2-0, thắng sát nút, thắng bằng 3 hoặc tất cả vũ khí, kết bạn, lên Silver/Gold/Platinum/Diamond/Champ. Có thông báo khi mở khoá.
+- **Chế độ tập luyện**: chọn "Tập luyện (bù nhìn)" ở ô chọn máy để thử vũ khí và kỹ năng. Bù nhìn không đánh trả, máu và hồi chiêu tự hồi.
+- **Kỹ năng chung** (có hồi chiêu, ô hồi chiêu hiện góc dưới màn hình): **Shift** (hoặc K) lướt né, đang lướt thì không bị trúng đòn, hồi 2,5s · **R** (hoặc H) đứng yên 0,75s để hồi 14 máu, bị đánh trúng thì hỏng, hồi 15s. Trên điện thoại có 3 nút ⚡ 💥 💚. Trúng đòn thì choáng 0,1 giây.
 - Tài khoản, elo + rank theo bảng, bảng xếp hạng top 50, danh sách online / đang ghép trận, chat chung.
 - **UID**: mỗi người chơi có một UID 8 số (xem ở Hồ sơ, bấm "Sao chép"). Tài khoản cũ tự được cấp UID khi server khởi động bản mới.
 - **Kết bạn**: tab "Bạn bè" → nhập UID → đối phương nhận lời mời và đồng ý/từ chối (nếu hai người cùng gửi cho nhau thì tự thành bạn). Bấm "Mời" để rủ bạn đang online vào trận giao hữu (không tính elo). Bấm vào tên ai đó ở danh sách để xem hồ sơ nhỏ và kết bạn.
