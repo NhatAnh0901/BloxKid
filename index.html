@@ -95,6 +95,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-rad
 #touch{position:fixed;left:0;right:0;bottom:0;display:none;justify-content:space-between;padding:8px 14px calc(8px + env(safe-area-inset-bottom));z-index:6;pointer-events:none}
 #touch.on{display:flex}#touch .g{display:flex;gap:10px;pointer-events:auto}
 .tb{width:62px;height:62px;border-radius:50%;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.18);color:#fff;font-size:23px;display:grid;place-items:center;touch-action:none}
+.tk{position:absolute;right:14px;bottom:calc(80px + env(safe-area-inset-bottom))}.tb.sm{width:50px;height:50px;font-size:19px}
 .tb.on{background:rgba(56,189,248,.65)}
 .av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;font-size:16px;flex:none;border:1px solid rgba(255,255,255,.4);line-height:1}
 .av.lg{width:62px;height:62px;font-size:34px;border-width:2px}.av.sm{width:20px;height:20px;font-size:12px;vertical-align:middle}
@@ -160,7 +161,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-rad
       <button class="btn ghost" id="bc" hidden>Hủy tìm trận</button>
       <div class="row"><input id="rcode" maxlength="8" placeholder="Mã phòng riêng (đấu với bạn)" autocomplete="off"><button class="btn sm" id="rgo">Vào</button></div>
       <div class="msg" id="pmsg"></div>
-      <div style="font-size:11.5px;color:var(--mut);line-height:1.6;margin-top:auto"><b>A/D</b> tiến lùi · <b>Chuột trái</b> đánh · <b>Chuột phải/S</b> đỡ · <b>W/Space</b> nhảy</div>
+      <div style="font-size:11.5px;color:var(--mut);line-height:1.6;margin-top:auto"><b>A/D</b> tiến lùi · <b>Chuột trái</b> đánh · <b>Chuột phải/S</b> đỡ · <b>W/Space</b> nhảy<br><b>Shift</b> lướt né · <b>E</b> đấm mạnh · <b>R</b> hồi máu</div>
     </section>
 
     <section class="panel glass" id="pLb">
@@ -200,6 +201,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-rad
 <div id="touch">
   <div class="g"><div class="tb" data-k="L">◀</div><div class="tb" data-k="R">▶</div></div>
   <div class="g"><div class="tb" data-k="B">🛡</div><div class="tb" data-k="U">⤒</div><div class="tb" data-k="P">👊</div></div>
+  <div class="g tk"><div class="tb sm" data-k="D">⚡</div><div class="tb sm" data-k="H">💥</div><div class="tb sm" data-k="HL">💚</div></div>
 </div>
 
 <!-- TÙY CHỈNH HỒ SƠ -->
@@ -537,7 +539,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-rad
   var buf = [], offMin = 1e9, pend = [], botG = null, botSt = null, acc = 0, lastT = 0, cur = null;
   var fx = [], shake = 0, running = false;
   var vis = [{ lx: 250, ph: 0, ko: 0 }, { lx: 650, ph: 0, ko: 0 }, { lx: 80, ph: 0, ko: 0 }];
-  var keys = 0, lastSent = -1, pulse = false, endShown = false, dcTimer = 0, snapAt = 0, lastCk = '';
+  var keys = 0, lastSent = -1, pulse = 0, PM = IN.P | IN.D | IN.H | IN.HL, endShown = false, dcTimer = 0, snapAt = 0, lastCk = '';
   function banner(t) { var b = $('#banner'); b.textContent = t || ''; b.style.display = t ? 'block' : 'none'; }
 
   function startOnline(m) {
@@ -551,7 +553,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-rad
     enterGame();
   }
   function enterGame() {
-    fx = []; shake = 0; vis[0].ko = vis[1].ko = 0; endShown = false; keys = 0; lastSent = -1; pulse = false; lastCk = ''; banner(''); clearTimeout(dcTimer);
+    fx = []; shake = 0; vis[0].ko = vis[1].ko = 0; endShown = false; keys = 0; lastSent = -1; pulse = 0; lastCk = ''; banner(''); clearTimeout(dcTimer);
     $('#end').classList.remove('on'); screen('game');
     if (matchMedia('(pointer:coarse)').matches) $('#touch').classList.add('on');
     resize(); startLoop();
@@ -594,19 +596,19 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-rad
     var s = t >= 0.5 ? b.s : a.s, f = [];
     for (var j = 0; j < 2; j++) {
       var p = a.s.f[j], q = b.s.f[j], o = s.f[j];
-      f.push({ x: lerp(p[0], q[0], t), y: lerp(p[1], q[1], t), face: o[2], hp: o[3], act: o[4], t: o[5], stun: o[6], block: o[7], wins: o[8] });
+      f.push({ x: lerp(p[0], q[0], t), y: lerp(p[1], q[1], t), face: o[2], hp: o[3], act: o[4], t: o[5], stun: o[6], block: o[7], wins: o[8], cd: [o[9], o[10], o[11]], dash: o[12] });
     }
     return { f: f, phase: s.p, timer: s.m, round: s.r, winner: s.w, rw: s.rw };
   }
   function viewBot() {
     var g = botG; if (!g) return null;
-    return { f: g.f.map(function (o) { return { x: o.x, y: o.y, face: o.face, hp: o.hp, act: o.act, t: o.t, stun: o.stun, block: o.block ? 1 : 0, wins: o.wins }; }), phase: g.phase, timer: g.timer, round: g.round, winner: g.winner, rw: g.rw };
+    return { f: g.f.map(function (o) { return { x: o.x, y: o.y, face: o.face, hp: o.hp, act: o.act, t: o.t, stun: o.stun, block: o.block ? 1 : 0, wins: o.wins, cd: o.cd, dash: o.dash }; }), phase: g.phase, timer: g.timer, round: g.round, winner: g.winner, rw: g.rw };
   }
   function tickBot(now) {
     var dt = Math.min(100, now - lastT); lastT = now; acc += dt;
     while (acc >= 1000 / 60) {
       acc -= 1000 / 60;
-      var i0 = (keys & ~IN.P) | (pulse ? IN.P : 0); pulse = false;
+      var i0 = (keys & ~PM) | pulse; pulse = 0;
       S.step(botG, i0, botInput(botG));
       for (var i = 0; i < botG.ev.length; i++) addFx(botG.ev[i]);
     }
@@ -618,6 +620,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-rad
     var dx = p.x - o.x, d = Math.abs(dx), tw = dx > 0 ? IN.R : IN.L, aw = dx > 0 ? IN.L : IN.R, r = Math.random();
     if (o.stun > 0 || o.act) { st.k = 0; st.hold = 1; return 0; }
     var lv = st.lv, bl = [.12, .4, .6][lv], ap = [.3, .55, .72][lv], hs = [10, 4, 2][lv];   // độ khó: dễ / thường / khó
+    if (lv > 0) {                                 // kỹ năng của máy (mức Dễ không dùng)
+      if (o.hp < 55 && d > 170 && o.cd[2] <= 0) { st.k = 0; st.hold = 50; return IN.HL; }
+      if (p.act && d < 95 && o.cd[0] <= 0 && r < .3) { st.k = 0; st.hold = 12; return aw | IN.D; }
+      if (d < 68 && o.cd[1] <= 0 && r < .06 * lv) { st.k = 0; st.hold = 30; return IN.H; }
+    }
     if (p.act && d < 110) { if (r < bl) { st.k = IN.B; st.hold = 10; } else if (r < bl + .25) { st.k = aw; st.hold = 8; } else { st.k = 0; st.hold = hs; } return st.k; }
     if (d > 66) { st.k = tw | (r < .04 ? IN.U : 0); st.hold = hs + (Math.random() * 6 | 0); return st.k; }
     if (r < ap) { st.k = 0; st.hold = [16, 10, 6][lv]; return IN.P; }
@@ -627,9 +634,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-rad
   }
 
   // --- điều khiển ---
-  var KM = { KeyA: IN.L, ArrowLeft: IN.L, KeyD: IN.R, ArrowRight: IN.R, KeyW: IN.U, ArrowUp: IN.U, Space: IN.U, KeyS: IN.B, ArrowDown: IN.B, ShiftLeft: IN.B, KeyJ: IN.P };
+  var KM = { KeyA: IN.L, ArrowLeft: IN.L, KeyD: IN.R, ArrowRight: IN.R, KeyW: IN.U, ArrowUp: IN.U, Space: IN.U, KeyS: IN.B, ArrowDown: IN.B, KeyJ: IN.P, ShiftLeft: IN.D, ShiftRight: IN.D, KeyK: IN.D, KeyE: IN.H, KeyL: IN.H, KeyR: IN.HL, KeyH: IN.HL };
   function setKey(b, on) {
-    if (on) { keys |= b; if (b === IN.P) pulse = true; } else keys &= ~b;
+    if (on) { keys |= b; if (b & PM) pulse |= b; } else keys &= ~b;
     if (mode === 'online' && keys !== lastSent) { lastSent = keys; tx({ t: 'in', k: keys }); }
   }
   addEventListener('keydown', function (e) {
@@ -668,11 +675,15 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-rad
     beep: function () { tone(660, 660, .1, 'sine', .12); }, go: function () { tone(880, 1100, .22, 'sine', .14); },
     ko: function () { tone(220, 50, .45, 'sawtooth', .14); },
     win: function () { tone(523, 523, .15, 'sine', .14); tone(659, 659, .15, 'sine', .14, .15); tone(784, 784, .3, 'sine', .14, .3); },
+    heal: function () { tone(440, 880, .3, 'sine', .12); tone(660, 1100, .3, 'sine', .1, .12); }, dash: function () { tone(900, 300, .12, 'sawtooth', .06); },
     lose: function () { tone(330, 330, .2, 'sine', .12); tone(262, 262, .2, 'sine', .12, .2); tone(196, 196, .4, 'sine', .12, .4); }
   };
   $('#snd').textContent = muted ? '🔇' : '🔊';
   $('#snd').onclick = function () { muted = !muted; ls('bk-mute', muted ? '1' : '0'); $('#snd').textContent = muted ? '🔇' : '🔊'; if (!muted) SFX.beep(); };
-  function addFx(e) { fx.push({ blk: e[0], x: e[1], y: e[2], d: e[3], life: 20 }); shake = Math.max(shake, e[0] ? 1.5 : 7); SFX[e[0] ? 'block' : 'hit'](); }
+  function addFx(e) {
+    if (e[0] === 2) { fx.push({ heal: 1, x: e[1], y: e[2], d: e[3], life: 40 }); SFX.heal(); return; }
+    fx.push({ blk: e[0], x: e[1], y: e[2], d: e[3], life: 20 }); shake = Math.max(shake, e[0] ? 1.5 : e[3] > 12 ? 11 : 7); SFX[e[0] ? 'block' : 'hit']();
+  }
 
   // --- vẽ ---
   function resize() {
@@ -729,6 +740,13 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-rad
     var bob = Math.sin(tm / 260 + i * 2) * 1.2;
     var lean = .08, fl = [.28, .1], bl = [-.3, -.2], fa = [1.0, 2.2], ba = [.6, 2.0];
     if (o.stun > 0) { lean = -.4; fl = [.1, .1]; bl = [-.15, -.1]; fa = [-.7, -.3]; ba = [-.9, -.5]; }
+    else if (o.act === 3) { var hp3 = Math.sin(tm / 90) * .12; fa = [2.7 + hp3, 2.9]; ba = [2.5 - hp3, 2.8]; lean = -.05; fl = [.3, .1]; bl = [-.3, -.2]; }
+    else if (o.act === 2) {
+      var Hh = S.HEAVY, th = o.t, eh = th < Hh.start ? 0 : th < Hh.start + Hh.active ? 1 : Math.max(0, 1 - (th - Hh.start - Hh.active) / Hh.rec);
+      if (th < Hh.start) { var w = th / Hh.start; fa = [lerp(1.0, .1, w), lerp(2.2, .5, w)]; lean = lerp(.08, -.2, w); fl = [.55, .3]; bl = [-.6, -.4]; }
+      else { fa = [lerp(1.0, 1.53, eh), lerp(2.2, 1.57, eh)]; lean = .08 + .38 * eh; fl = [.5, .25]; bl = [-.6, -.35]; }
+    }
+    else if (o.dash > 0) { lean = .5; fl = [.9, .6]; bl = [-.9, -.7]; fa = [-.9, -.4]; ba = [-.7, -.5]; }
     else if (o.act) {
       var tot = PUN.start + PUN.active + PUN.rec, tt = o.t;
       var e = tt < PUN.start ? tt / PUN.start * .6 : tt < PUN.start + PUN.active ? 1 : Math.max(0, 1 - (tt - PUN.start - PUN.active) / PUN.rec);
@@ -742,6 +760,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-rad
     ctx.save();
     var hh = Math.max(0, GROUND - o.y) / 160;
     ctx.fillStyle = 'rgba(0,0,0,' + (.3 - hh * .2) + ')'; ctx.beginPath(); ctx.ellipse(o.x, GROUND + 3, 26 * (1 - hh * .4), 6 * (1 - hh * .4), 0, 0, 7); ctx.fill();
+    if (o.dash > 0) { ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; ctx.beginPath(); var dr = o.dash > 0 ? Math.sign(o.vxv || 0) : 0; for (var q = 0; q < 4; q++) { var yy = o.y - 20 - q * 16; ctx.moveTo(o.x - o.face * 18, yy); ctx.lineTo(o.x - o.face * (50 + q * 8), yy); } ctx.stroke(); }
+    if (o.act === 3) { var rp = (tm / 500) % 1; ctx.strokeStyle = 'rgba(125,255,168,' + (.7 - rp * .6) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(o.x, o.y + 2, 18 + rp * 30, 5 + rp * 8, 0, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(125,255,168,.18)'; ctx.beginPath(); ctx.ellipse(o.x, o.y - 40, 34, 56, 0, 0, 7); ctx.fill(); }
+    if (o.act === 2 && o.t > S.HEAVY.start && o.t <= S.HEAVY.start + S.HEAVY.active) { ctx.strokeStyle = 'rgba(255,170,60,.9)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(o.x + o.face * 38, o.y - 56, 40, o.face > 0 ? -1 : Math.PI - 1, o.face > 0 ? 1 : Math.PI + 1); ctx.stroke(); }
     ctx.translate(o.x, o.y); ctx.scale(o.face, 1);
     if (v.ko > .01) { ctx.rotate(-v.ko * Math.PI / 2 * .97); ctx.translate(0, -8 * v.ko); }
     var body = (mdl | 0) % 3, acc = ((mdl | 0) / 3) | 0, hr = [10.5, 11.5, 12.5][body];
@@ -762,6 +783,19 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-rad
     ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; rr(x, 16, w, 20, 8); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.font = '700 13px system-ui'; ctx.textAlign = right ? 'right' : 'left'; ctx.fillText(label, right ? x + w : x, 54);
     for (var k = 0; k < S.WINS; k++) { ctx.beginPath(); ctx.arc(right ? x + w - 8 - k * 18 : x + 8 + k * 18, 68, 6, 0, 7); ctx.fillStyle = k < wins ? '#ffd23f' : 'rgba(255,255,255,.2)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+  }
+  var SK = [['⚡', 'Shift', 0], ['💥', 'E', 1], ['💚', 'R', 2]];
+  function skillsHud(f) {                          // ô hồi chiêu của bạn, góc dưới trái
+    if (!f || !f.cd) return;
+    for (var i = 0; i < 3; i++) {
+      var x = 100 + i * 50, y = 392, cd = f.cd[i], tot = S.CD[i], k = SK[i];
+      ctx.fillStyle = 'rgba(8,14,40,.6)'; rr(x, y, 44, 44, 11); ctx.fill();
+      if (cd > 0) { ctx.fillStyle = 'rgba(255,255,255,.22)'; var hh = 44 * cd / tot; ctx.save(); rr(x, y, 44, 44, 11); ctx.clip(); ctx.fillRect(x, y, 44, hh); ctx.restore(); }
+      ctx.strokeStyle = cd > 0 ? 'rgba(255,255,255,.3)' : '#7dffa8'; ctx.lineWidth = 2; rr(x, y, 44, 44, 11); ctx.stroke();
+      ctx.globalAlpha = cd > 0 ? .45 : 1; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '20px system-ui'; ctx.fillText(k[0], x + 22, y + 27);
+      ctx.font = '700 10px system-ui'; ctx.fillText(k[1], x + 22, y + 40); ctx.globalAlpha = 1;
+      if (cd > 0) { ctx.font = '800 13px system-ui'; ctx.fillStyle = '#fff'; ctx.fillText(Math.ceil(cd / 60), x + 22, y - 3); }
+    }
   }
   function big(t, y, sz) { ctx.font = '900 ' + sz + 'px system-ui'; ctx.textAlign = 'center'; ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(10,16,40,.85)'; ctx.strokeText(t, W / 2, y); ctx.fillStyle = '#fff'; ctx.fillText(t, W / 2, y); }
   function label(i) { var p = pl[i]; if (!p) return ''; return EMO[((p.a | 0) >> 3) % 24] + ' ' + (p.e >= 0 ? S.rankOf(p.e).ic + ' ' : '') + p.n + (i === slot ? ' (Bạn)' : ''); }
@@ -786,8 +820,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-rad
     if (shake > .2) { ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .84; }
     drawFighter(cur.f[0], 0, now, PAL[pl[0].c], pl[0].m); drawFighter(cur.f[1], 1, now, PAL[pl[1].c], pl[1].m);
     for (var i = fx.length - 1; i >= 0; i--) {
-      var p = fx[i], a = p.life / 20; p.life--;
+      var p = fx[i], a = p.life / (p.heal ? 40 : 20); p.life--;
       if (p.life <= 0) { fx.splice(i, 1); continue; }
+      if (p.heal) { ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#7dffa8'; ctx.font = '800 18px system-ui'; ctx.textAlign = 'center'; ctx.fillText('+' + p.d, p.x, p.y - (40 - p.life) * .9); ctx.restore(); continue; }
       ctx.save(); ctx.translate(p.x, p.y); ctx.globalAlpha = a; ctx.strokeStyle = p.blk ? '#9ad1ff' : '#ffe066'; ctx.lineWidth = 3; ctx.beginPath();
       for (var k = 0; k < 8; k++) { var an = k * Math.PI / 4 + p.life * .05, r1 = (p.blk ? 5 : 9) + (20 - p.life) * 1.1; ctx.moveTo(Math.cos(an) * r1, Math.sin(an) * r1); ctx.lineTo(Math.cos(an) * (r1 + 9), Math.sin(an) * (r1 + 9)); }
       ctx.stroke();
@@ -795,6 +830,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-rad
       ctx.restore();
     }
     ctx.restore();
+    skillsHud(cur.f[slot] || cur.f[0]);
     hud(20, 360, cur.f[0].hp, false, PAL[pl[0].c], label(0), cur.f[0].wins);
     hud(520, 360, cur.f[1].hp, true, PAL[pl[1].c], label(1), cur.f[1].wins);
     ctx.fillStyle = '#fff'; ctx.font = '800 30px system-ui'; ctx.textAlign = 'center';

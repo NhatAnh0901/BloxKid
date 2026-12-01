@@ -42,7 +42,8 @@ Vào repo → **Add file → Upload files**, kéo 3 file `index.html`, `sim.js`,
 Nhờ đã bật sao lưu (mục 4) nên tài khoản và elo không mất khi deploy lại.
 
 ## Tính năng
-- Điều khiển: **A/D** tiến lùi, **chuột trái** đánh (người đánh lao tới một chút), **chuột phải hoặc S** đỡ đòn, **W/Space** nhảy. Trúng đòn thì choáng 0,1 giây.
+- Điều khiển: **A/D** tiến lùi, **chuột trái** đánh (người đánh lao tới một chút), **chuột phải hoặc S** đỡ đòn, **W/Space** nhảy.
+- **Kỹ năng** (có hồi chiêu, ô hồi chiêu hiện góc dưới màn hình): **Shift** (hoặc K) lướt né, đang lướt thì không bị trúng đòn, hồi 2,5s · **E** (hoặc L) đấm mạnh gây 18 sát thương và choáng 0,3s, ra chiêu chậm hơn, đỡ được, hồi 6s · **R** (hoặc H) đứng yên 0,75s để hồi 14 máu, bị đánh trúng thì hỏng, hồi 15s. Trên điện thoại có 3 nút ⚡ 💥 💚. Trúng đòn thì choáng 0,1 giây.
 - Tài khoản, elo + rank theo bảng, bảng xếp hạng top 50, danh sách online / đang ghép trận, chat chung.
 - **UID**: mỗi người chơi có một UID 8 số (xem ở Hồ sơ, bấm "Sao chép"). Tài khoản cũ tự được cấp UID khi server khởi động bản mới.
 - **Kết bạn**: tab "Bạn bè" → nhập UID → đối phương nhận lời mời và đồng ý/từ chối (nếu hai người cùng gửi cho nhau thì tự thành bạn). Bấm "Mời" để rủ bạn đang online vào trận giao hữu (không tính elo). Bấm vào tên ai đó ở danh sách để xem hồ sơ nhỏ và kết bạn.

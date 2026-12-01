@@ -5,6 +5,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const WebSocket = require('ws');
 const SF = require('./sim.js');
+const PM = 8 | 32 | 64 | 128;                  // bit xung: đánh, lướt, đấm mạnh, hồi máu
 
 const PORT = process.env.PORT || 8080;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -226,7 +227,7 @@ function info(r) { const c = colorsFor(r.acct[0], r.acct[1]); return r.acct.map(
 
 function startRoom(a, b, friendly) {
   clearPriv(a); clearPriv(b);
-  const r = { p: [a, b], acct: [a.u, b.u], inp: [0, 0], prev: [0, 0], pulse: [false, false], dc: [0, 0], g: SF.newGame(a.u.name, b.u.name), rematch: [false, false], done: false,
+  const r = { p: [a, b], acct: [a.u, b.u], inp: [0, 0], prev: [0, 0], pulse: [0, 0], dc: [0, 0], g: SF.newGame(a.u.name, b.u.name), rematch: [false, false], done: false,
     rated: !friendly && (RATE_SAME_IP || a.ip !== b.ip) };
   rooms.add(r); a.room = b.room = r; a.slot = 0; b.slot = 1; a.st = b.st = 'match'; lobbyDirty = true;
   const pi = info(r);
@@ -281,8 +282,8 @@ setInterval(() => {
         for (let s = 0; s < 2; s++) if (r.dc[s] && t > r.dc[s]) { expireDc(r, s); break; }
         continue;
       }
-      const i0 = (r.inp[0] & ~8) | (r.pulse[0] ? 8 : 0), i1 = (r.inp[1] & ~8) | (r.pulse[1] ? 8 : 0);
-      r.pulse[0] = r.pulse[1] = false;
+      const i0 = (r.inp[0] & ~PM) | r.pulse[0], i1 = (r.inp[1] & ~PM) | r.pulse[1];
+      r.pulse[0] = r.pulse[1] = 0;
       SF.step(r.g, i0, i1);
       if (r.g.phase === 'matchend' && !r.done) applyElo(r, r.g.winner);
       const s = JSON.stringify(Object.assign({ t: 's' }, SF.snap(r.g)));
@@ -373,8 +374,8 @@ wss.on('connection', (ws, req) => {
       }
       case 'in': {
         const r = ws.room; if (!r) return;
-        const k = m.k | 0; if (k < 0 || k > 31) return;
-        if ((k & 8) && !(r.prev[ws.slot] & 8)) r.pulse[ws.slot] = true;      // đánh = xung, không bị mất khi bấm nhanh
+        const k = m.k | 0; if (k < 0 || k > 255) return;
+        r.pulse[ws.slot] |= k & ~r.prev[ws.slot] & PM;      // đánh = xung, không bị mất khi bấm nhanh
         r.prev[ws.slot] = k; r.inp[ws.slot] = k; break;
       }
       case 'again': {

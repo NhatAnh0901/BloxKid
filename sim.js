@@ -9,11 +9,15 @@
   var LUNGE = 1.8;                              // khi đấm, người chơi lao tới trước một chút
   var BUF = 6;                                   // nhớ phím đánh 6 nhịp (0,1s) để bấm không bị "nuốt"
   // Bit đầu vào: trái, phải, nhảy, đánh (xung 1 nhịp), đỡ
-  var IN = { L: 1, R: 2, U: 4, P: 8, B: 16 };
+  var IN = { L: 1, R: 2, U: 4, P: 8, B: 16, D: 32, H: 64, HL: 128 };
+  // Kỹ năng: D = lướt (né đòn), H = đấm mạnh, HL = hồi máu. Các bit D/H/HL là xung 1 nhịp như đánh thường.
+  var HEAVY = { start: 12, active: 3, rec: 16, dmg: 18, reach: 72, kb: 11, stun: 18 };
+  var DASHT = 8, DASHV = 13, HEALT = 45, HEALHP = 14;
+  var CD = [150, 360, 900];                       // hồi chiêu (nhịp): lướt 2,5s / đấm mạnh 6s / hồi máu 15s
 
   function fighter(x, face, name) {
     return { x: x, y: GROUND, vx: 0, vy: 0, face: face, hp: 100, act: 0, t: 0, hit: false,
-      stun: 0, block: false, buf: 0, wins: 0, name: name || '' };
+      stun: 0, block: false, buf: 0, wins: 0, name: name || '', cd: [0, 0, 0], dash: 0, dd: 1 };
   }
   function newGame(n0, n1) {
     return { f: [fighter(250, 1, n0), fighter(650, -1, n1)], tick: 0, phase: 'count', timer: COUNTDOWN,
@@ -28,19 +32,35 @@
   }
   function grounded(o) { return o.y >= GROUND; }
 
+  var healEv = null;
+  function atk(o) { return o.act === 2 ? HEAVY : PUNCH; }
   function control(o, opp, inp, fight) {
     var onG = grounded(o);
     if (inp & IN.P) o.buf = BUF; else if (o.buf > 0) o.buf--;
+    for (var c = 0; c < 3; c++) if (o.cd[c] > 0) o.cd[c]--;
+    if (o.dash > 0) { o.dash--; o.vx = o.dd * DASHV; o.block = false; return; }
     if (o.stun > 0) { o.stun--; o.block = false; o.vx *= 0.86; return; }
     if (o.act) {
       o.t++;
-      if (o.t >= PUNCH.start + PUNCH.active + PUNCH.rec) { o.act = 0; o.t = 0; o.hit = false; }
-      if (onG) o.vx = o.t <= PUNCH.start + 1 ? o.face * LUNGE : o.vx * 0.6;
+      var A = atk(o);
+      if (o.act === 3) {                              // đang hồi máu: đứng yên, xong thì cộng máu
+        o.vx = 0; o.block = false;
+        if (o.t >= HEALT) { o.hp = Math.min(100, o.hp + HEALHP); o.act = 0; o.t = 0; healEv = [2, Math.round(o.x), Math.round(o.y - 60), HEALHP]; }
+        return;
+      }
+      if (o.t >= A.start + A.active + A.rec) { o.act = 0; o.t = 0; o.hit = false; }
+      if (onG) o.vx = o.act === 2 ? (o.t >= 7 && o.t <= A.start ? o.face * 3.4 : o.vx * 0.6) : (o.t <= PUNCH.start + 1 ? o.face * LUNGE : o.vx * 0.6);
       o.block = false;
       return;
     }
     o.block = false;
     if (!fight) { o.vx = 0; return; }
+    if ((inp & IN.D) && o.cd[0] <= 0) {
+      var dd = ((inp & IN.R) ? 1 : 0) - ((inp & IN.L) ? 1 : 0);
+      o.dd = dd || o.face; o.dash = DASHT; o.cd[0] = CD[0]; o.vx = o.dd * DASHV; o.buf = 0; if (onG) o.vy = -2.5; return;
+    }
+    if ((inp & IN.H) && o.cd[1] <= 0 && onG) { o.act = 2; o.t = 0; o.hit = false; o.cd[1] = CD[1]; o.buf = 0; o.vx = 0; return; }
+    if ((inp & IN.HL) && o.cd[2] <= 0 && onG && o.hp < 100) { o.act = 3; o.t = 0; o.cd[2] = CD[2]; o.buf = 0; o.vx = 0; return; }
     if (o.buf > 0) { o.act = 1; o.t = 0; o.hit = false; o.buf = 0; if (onG) o.vx = o.face * LUNGE; return; }
     if (onG && (inp & IN.B)) { o.block = true; o.vx = 0; }
     else {
@@ -53,19 +73,22 @@
 
   function tryHit(g, i) {
     var o = g.f[i], v = g.f[1 - i];
-    if (!o.act || o.hit || o.stun > 0) return;
-    if (o.t <= PUNCH.start || o.t > PUNCH.start + PUNCH.active) return;
+    if (!o.act || o.act === 3 || o.hit || o.stun > 0) return;
+    var A = atk(o);
+    if (o.t <= A.start || o.t > A.start + A.active) return;
     var dx = (v.x - o.x) * o.face;
-    if (dx < -10 || dx > PUNCH.reach || Math.abs(v.y - o.y) > 75) return;
+    if (dx < -10 || dx > A.reach || Math.abs(v.y - o.y) > 75) return;
+    if (v.dash > 0) return;                         // đang lướt: né được đòn
     o.hit = true;
     var blocked = v.block && grounded(v) && v.face === -o.face;
     if (blocked) {
-      v.hp = Math.max(0, v.hp - 1); v.vx = o.face * 2; v.stun = 4;
+      var heavy = o.act === 2;
+      v.hp = Math.max(0, v.hp - (heavy ? 4 : 1)); v.vx = o.face * (heavy ? 5 : 2); v.stun = heavy ? 8 : 4;
     } else {
-      v.hp = Math.max(0, v.hp - PUNCH.dmg);
-      v.vx = o.face * PUNCH.kb; v.stun = PUNCH.stun; v.act = 0; v.t = 0; v.hit = false; v.block = false;
+      v.hp = Math.max(0, v.hp - A.dmg);
+      v.vx = o.face * A.kb; v.stun = A.stun; v.act = 0; v.t = 0; v.hit = false; v.block = false;
     }
-    g.ev.push([blocked ? 1 : 0, Math.round(v.x - o.face * 6), Math.round(v.y - 60), blocked ? 1 : PUNCH.dmg]);
+    g.ev.push([blocked ? 1 : 0, Math.round(v.x - o.face * 6), Math.round(v.y - 60), blocked ? (o.act === 2 ? 4 : 1) : A.dmg]);
   }
 
   function physics(o) {
@@ -82,7 +105,8 @@
       else if (g.phase === 'roundend') { if (--g.timer <= 0) { if (g.winner >= 0) g.phase = 'matchend'; else resetRound(g); } }
       return;
     }
-    control(a, b, in0 | 0, true); control(b, a, in1 | 0, true);
+    healEv = null; control(a, b, in0 | 0, true); if (healEv) g.ev.push(healEv);
+    healEv = null; control(b, a, in1 | 0, true); if (healEv) g.ev.push(healEv);
     tryHit(g, 0); tryHit(g, 1);
     physics(a); physics(b);
     if (Math.abs(a.y - b.y) < 60) {                // không cho đứng chồng lên nhau
@@ -107,7 +131,7 @@
 
   function snap(g) {
     return { k: g.tick, p: g.phase, m: g.timer, r: g.round, w: g.winner, rw: g.rw, e: g.ev,
-      f: g.f.map(function (o) { return [Math.round(o.x * 10) / 10, Math.round(o.y * 10) / 10, o.face, o.hp, o.act, o.t, o.stun, o.block ? 1 : 0, o.wins]; }) };
+      f: g.f.map(function (o) { return [Math.round(o.x * 10) / 10, Math.round(o.y * 10) / 10, o.face, o.hp, o.act, o.t, o.stun, o.block ? 1 : 0, o.wins, o.cd[0], o.cd[1], o.cd[2], o.dash]; }) };
   }
 
   // ---------- Rank theo elo (đúng bảng người dùng gửi: "< mốc") ----------
@@ -144,7 +168,7 @@
     return d;
   }
 
-  var API = { W: W, GROUND: GROUND, PUNCH: PUNCH, IN: IN, WINS: WINS, START_ELO: 200,
+  var API = { W: W, GROUND: GROUND, PUNCH: PUNCH, HEAVY: HEAVY, HEALT: HEALT, CD: CD, IN: IN, WINS: WINS, START_ELO: 200,
     newGame: newGame, step: step, snap: snap, rankOf: rankOf, eloDelta: eloDelta };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.SF = API;
 })(typeof self !== 'undefined' ? self : this);
