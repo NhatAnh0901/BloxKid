@@ -1,6 +1,31 @@
 <!doctype html>
 <html lang="vi">
 <head>
+<script>
+// Chống soi code cơ bản: chặn phím F12 / Ctrl+Shift+I,J,C / Ctrl+U,S, chuột phải ngoài ô nhập, và phát hiện DevTools đang mở.
+(function () {
+  var warn;
+  function show(on) {
+    if (on && !warn) {
+      warn = document.createElement('div');
+      warn.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0b1030;color:#fff;display:grid;place-items:center;text-align:center;font:600 18px system-ui;padding:24px';
+      warn.textContent = '⚠️ Phát hiện công cụ nhà phát triển. Hãy đóng DevTools (F12) để tiếp tục chơi.';
+      document.body.appendChild(warn);
+    } else if (!on && warn) { warn.remove(); warn = null; }
+  }
+  addEventListener('keydown', function (e) {
+    var k = (e.key || '').toLowerCase(), c = e.ctrlKey || e.metaKey;
+    if (e.key === 'F12' || (c && e.shiftKey && 'ijc'.indexOf(k) > -1 && k) || (c && (k === 'u' || k === 's')) || (e.metaKey && e.altKey && 'iju'.indexOf(k) > -1 && k)) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  addEventListener('contextmenu', function (e) { if (!/^(input|textarea)$/i.test(e.target.tagName)) e.preventDefault(); });
+  addEventListener('dragstart', function (e) { e.preventDefault(); });
+  setInterval(function () {                       // `debugger` chỉ dừng lại khi DevTools đang mở
+    var t = performance.now(); (function () {}).constructor('debugger')(); var open = performance.now() - t > 120;
+    show(open);
+  }, 1000);
+})();
+</script>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="author" content="Ng Trung Nhat Anh">
