@@ -47,9 +47,12 @@ Nhờ đã bật sao lưu (mục 4) nên tài khoản và elo không mất khi d
 - **Biểu cảm nhanh**: phím **1–6** (hoặc nút bên phải màn hình) hiện bong bóng chat trên đầu: GG, Haha, Hừ, Dễ, Cháy, Chào. Đối thủ thấy ngay.
 - **Combo**: đánh trúng liên tiếp trong 1,3 giây thì hiện "COMBO xN".
 - **Lịch sử đấu**: tab "📜 Lịch sử đấu" ở giữa sảnh lưu 10 trận gần nhất (thắng/thua, đối thủ, vũ khí hai bên, elo ±), kèm chuỗi thắng, kỷ lục chuỗi, tỉ lệ thắng. Lưu cùng tài khoản.
-- **5 bản đồ** ngẫu nhiên mỗi trận (server chọn, hai người thấy giống nhau): Đêm xanh, Hoàng hôn, Rừng đêm (đom đóm), Núi lửa (tàn lửa), Tuyết trắng (tuyết rơi).
 - **15 huy hiệu** (tab "🏅 Huy hiệu"): chiến thắng đầu tiên, 10/50 thắng, chuỗi 3/5, thắng 2-0, thắng sát nút, thắng bằng 3 hoặc tất cả vũ khí, kết bạn, lên Silver/Gold/Platinum/Diamond/Champ. Có thông báo khi mở khoá.
 - **Chế độ tập luyện**: chọn "Tập luyện (bù nhìn)" ở ô chọn máy để thử vũ khí và kỹ năng. Bù nhìn không đánh trả, máu và hồi chiêu tự hồi.
+- **Cốt truyện** (nút "📖 Cốt truyện" ở sảnh): 30 chương, mỗi chương có 1 bản đồ riêng và 10 trận (9 kẻ địch mạnh dần + trận 10 là **boss**). Phải hạ boss mới mở chương kế. Boss có máu nhiều, sát thương cao và kỹ năng riêng tuỳ chương: cuồng nộ khi dưới nửa máu, khiên bất tử, dịch chuyển ra sau lưng, hút máu, chống choáng, bắn xa liên tục (chương cuối có gần đủ hết).
+  - Trận cốt truyện chạy hoàn toàn trên server nên không gian lận elo được. **Thắng được cộng elo** tuỳ kết quả: chương càng cao và trận càng muộn thì thưởng càng nhiều, boss thưởng gấp đôi, thắng 2-0 thưởng thêm 25%. Đánh lại trận đã qua chỉ nhận 25%. **Thua không bị trừ elo.**
+  - Giới hạn để không phá bảng xếp hạng: mỗi chương có trần elo (chương 1 là 300, tăng 65 mỗi chương, chương 30 là 2185), elo vượt trần thì thắng không cộng thêm; tối đa 100 elo từ cốt truyện mỗi ngày.
+- **30 bản đồ**: mỗi chương một bản đồ, trận đấu thường chọn ngẫu nhiên trong 30 bản đồ (server chọn, hai người thấy giống nhau).
 - **Kỹ năng chung** (có hồi chiêu, ô hồi chiêu hiện góc dưới màn hình): **Shift** (hoặc K) lướt né, đang lướt thì không bị trúng đòn, hồi 2,5s · **R** (hoặc H) đứng yên 0,75s để hồi 14 máu, bị đánh trúng thì hỏng, hồi 15s. Trên điện thoại có 3 nút ⚡ 💥 💚. Trúng đòn thì choáng 0,1 giây.
 - Tài khoản, elo + rank theo bảng, bảng xếp hạng top 50, danh sách online / đang ghép trận, chat chung.
 - **UID**: mỗi người chơi có một UID 8 số (xem ở Hồ sơ, bấm "Sao chép"). Tài khoản cũ tự được cấp UID khi server khởi động bản mới.

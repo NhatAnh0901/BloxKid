@@ -32,7 +32,7 @@ function indexAccounts() {
   for (const a of Object.values(db.accounts)) {      // tài khoản cũ chưa có UID/bạn bè/avatar thì bổ sung
     if (!a.uid) { a.uid = newUid(); uidMap.set(a.uid, a); dirty = true; }
     if (!a.friends) a.friends = []; if (!a.reqs) a.reqs = [];
-    if (a.av == null) a.av = 0; if (a.mdl == null) a.mdl = 0; if (a.wp == null) a.wp = 0; if (!a.hist) a.hist = []; if (!a.ach) a.ach = []; if (a.streak == null) a.streak = 0; if (a.best == null) a.best = 0;
+    if (a.av == null) a.av = 0; if (a.mdl == null) a.mdl = 0; if (a.wp == null) a.wp = 0; if (!a.hist) a.hist = []; if (!a.ach) a.ach = []; if (!Array.isArray(a.sp)) a.sp = []; while (a.sp.length < 30) a.sp.push(0); if (a.streak == null) a.streak = 0; if (a.best == null) a.best = 0;
   }
 }
 function saveLocal() {
@@ -75,6 +75,7 @@ const online = new Map();            // tên thường -> ws
 const ipDev = new Map();             // ip -> Map(deviceId -> ws)
 let queue = [];                      // ws đang chờ ghép
 const rooms = new Set();
+const storySet = new Set();                         // trận cốt truyện (người chơi đấu với máy chạy trên server, elo do server tính)
 let lobbyDirty = true, lbDirty = true, lbVer = 0, lbTop = [], lbPos = new Map();
 const chatLog = [];
 const fails = new Map();             // ip -> {n, t} chống dò mật khẩu
@@ -174,7 +175,7 @@ async function auth(ws, m) {
       const salt = crypto.randomBytes(16).toString('hex');
       const hash = (await scrypt(pass, salt)).toString('hex');
       if (db.accounts[key]) return authErr(ws, 'Tên vừa bị người khác dùng, hãy chọn tên khác.');
-      acct = db.accounts[key] = { name: name, salt: salt, hash: hash, elo: SF.START_ELO, w: 0, l: 0, games: 0, color: 0, created: now(), tk: [], uid: newUid(), av: 0, mdl: 0, wp: 0, hist: [], streak: 0, best: 0, ach: [], friends: [], reqs: [] };
+      acct = db.accounts[key] = { name: name, salt: salt, hash: hash, elo: SF.START_ELO, w: 0, l: 0, games: 0, color: 0, created: now(), tk: [], uid: newUid(), av: 0, mdl: 0, wp: 0, hist: [], streak: 0, best: 0, ach: [], sp: new Array(30).fill(0), friends: [], reqs: [] };
       uidMap.set(acct.uid, acct);
       list.push(now()); db.regs[ws.ip] = list; lbDirty = true;
     } else {
@@ -204,7 +205,7 @@ async function auth(ws, m) {
   const tok = crypto.randomBytes(24).toString('hex');
   acct.tk = (acct.tk || []).concat(sha(tok)).slice(-5);
   dirty = true; lobbyDirty = true;
-  send(ws, { t: 'authed', name: acct.name, elo: acct.elo, w: acct.w, l: acct.l, games: acct.games, color: acct.color, uid: acct.uid, av: acct.av, mdl: acct.mdl, wp: acct.wp | 0, ach: acct.ach || [], hist: acct.hist || [], streak: acct.streak | 0, best: acct.best | 0, token: tok, chat: chatLog });
+  send(ws, { t: 'authed', name: acct.name, elo: acct.elo, w: acct.w, l: acct.l, games: acct.games, color: acct.color, uid: acct.uid, av: acct.av, mdl: acct.mdl, wp: acct.wp | 0, ach: acct.ach || [], sp: acct.sp || [], hist: acct.hist || [], streak: acct.streak | 0, best: acct.best | 0, token: tok, chat: chatLog });
   sendFriends(ws);
   // quay lại trận đang chờ
   const pr = pending.get(key);
@@ -281,6 +282,46 @@ function applyElo(r, w) {
   dirty = true;
   r.p.forEach((p, i) => { if (p.readyState === 1) send(p, res[i]); });
 }
+// ---------- Cốt truyện ----------
+const STORY_DAILY = 100;                              // elo tối đa nhận được từ cốt truyện mỗi ngày
+function storyFlags(bm) { const o = {}; for (const k of ['boss', 'rage', 'shield', 'blink', 'ls', 'sr', 'snipe']) if (bm[k]) o[k] = bm[k]; return o; }
+function startStory(ws, id, stage) {
+  const u = ws.u; if (!u) return;
+  leaveStory(ws); leaveQueue(ws); if (ws.room || ws.st === 'match') return;
+  if (!(id >= 0 && id < 30 && stage >= 0 && stage < 10)) return;
+  const sp = u.sp; if (!(id === 0 || (sp[id - 1] | 0) >= 10) || stage > (sp[id] | 0)) return fmsg(ws, 'Chương hoặc trận này chưa được mở khoá.', 0);
+  const foe = SF.storyFoe(id, stage), mw = SF.usableWeapon(u.wp, u.elo), mc = u.color | 0;
+  const sr = { ws, u, id, stage, foe, g: SF.newGame(u.name, foe.name, mw, foe.w, null, foe.bm), st: { k: 0, hold: 0, lv: foe.lv }, inp: [0], prev: [0], pulse: [0], done: false, mw };
+  ws.sr = sr; ws.st = 'bot'; ws.slot = 0; storySet.add(sr); lobbyDirty = true;
+  const p = [{ n: u.name, e: u.elo, c: mc, a: u.av, m: u.mdl, w: mw, mh: 100 },
+    { n: foe.name, e: -1, c: foe.c === mc ? (mc + 1) % 8 : foe.c, a: foe.a, m: foe.m, w: foe.w, mh: sr.g.f[1].mh, bm: storyFlags(foe.bm) }];
+  send(ws, { t: 'start', you: 0, p: p, rated: false, map: id, story: { id, stage, boss: foe.boss, name: foe.name, title: SF.STORIES[id][0] } });
+}
+function leaveStory(ws) { const sr = ws.sr; if (!sr) return; storySet.delete(sr); ws.sr = null; if (ws.st === 'bot') ws.st = 'lobby'; lobbyDirty = true; }
+function finishStory(sr) {
+  if (sr.done) return; sr.done = true;
+  const u = sr.u, g = sr.g, win = g.winner === 0, id = sr.id, stage = sr.stage, prev = u.elo, ts = now();
+  let d = 0, note = '', first = false;
+  if (win) {
+    first = stage >= (u.sp[id] | 0); if (first) u.sp[id] = stage + 1;
+    let raw = SF.storyReward(id, stage, g.f[1].wins === 0, first);
+    const day = new Date().toISOString().slice(0, 10); if (!u.sd || u.sd.d !== day) u.sd = { d: day, g: 0 };
+    if (u.elo >= SF.storyCap(id)) { raw = 0; note = 'cap'; }
+    else if (u.sd.g >= STORY_DAILY) { raw = 0; note = 'daily'; }
+    else raw = Math.min(raw, STORY_DAILY - u.sd.g);
+    d = raw; u.sd.g += d; u.elo += d;
+    if (d) { lbDirty = true; lobbyDirty = true; }
+  }
+  u.hist = u.hist || []; u.hist.unshift([sr.foe.name, win ? 1 : 0, d, 2, sr.mw, sr.foe.w, ts]); if (u.hist.length > 10) u.hist.length = 10;
+  const gain = [];
+  if (win) { gain.push('first'); if (stage === 9) gain.push('boss1'); }
+  const cleared = u.sp.filter((x) => x >= 10).length; if (cleared >= 5) gain.push('story5'); if (cleared >= 30) gain.push('story30');
+  for (const k in SF.ACH_ELO) if (u.elo >= SF.ACH_ELO[k]) gain.push(k);
+  grantAch(u, gain); dirty = true;
+  const ws = sr.ws;
+  if (ws.readyState === 1) send(ws, { t: 'res', w: g.winner, rated: false, h: u.hist, sk: u.streak | 0, bk: u.best | 0, sp: u.sp,
+    story: { id, stage, win, d, e: u.elo, prev, first, note, cleared: u.sp[id], daily: Math.max(0, STORY_DAILY - (u.sd ? u.sd.g : 0)), cap: SF.storyCap(id) } });
+}
 function endRoom(r) { rooms.delete(r); r.p.forEach((p) => { if (p.room === r) { p.room = null; if (p.st === 'match') p.st = 'lobby'; } }); lobbyDirty = true; }
 function expireDc(r, s) {
   pending.delete(r.acct[s].name.toLowerCase()); r.dc[s] = 0;
@@ -289,6 +330,7 @@ function expireDc(r, s) {
   if (o && o.readyState === 1 && o.u) send(o, { t: 'left' });
 }
 function leaveRoom(ws, closing) {
+  leaveStory(ws);
   const r = ws.room; if (!r) return;
   const other = r.p[1 - ws.slot];
   if (!r.done && r.g.phase !== 'matchend') applyElo(r, 1 - ws.slot);   // bỏ giữa trận = thua
@@ -315,6 +357,12 @@ setInterval(() => {
       if (r.g.phase === 'matchend' && !r.done) applyElo(r, r.g.winner);
       const s = JSON.stringify(Object.assign({ t: 's' }, SF.snap(r.g)));
       r.p[0].send(s); r.p[1].send(s);
+    }
+    for (const sr of storySet) {
+      const i0 = (sr.inp[0] & ~PM) | sr.pulse[0]; sr.pulse[0] = 0;
+      SF.step(sr.g, i0, SF.botInput(sr.g, sr.st));
+      if (sr.g.phase === 'matchend' && !sr.done) finishStory(sr);
+      if (sr.ws.readyState === 1) sr.ws.send(JSON.stringify(Object.assign({ t: 's' }, SF.snap(sr.g))));
     }
   }
 }, 4);
@@ -404,7 +452,9 @@ wss.on('connection', (ws, req) => {
         const o = priv.get(code); if (!o || o === ws || o.readyState !== 1) return fmsg(ws, 'Lời mời đã hết hạn.', 0);
         joinPriv(ws, code); break;
       }
+      case 'story': { startStory(ws, m.id | 0, m.stage | 0); break; }
       case 'in': {
+        if (ws.sr) { const k = m.k | 0; if (k < 0 || k > 511) return; const sr = ws.sr; sr.pulse[0] |= k & ~sr.prev[0] & PM; sr.prev[0] = k; sr.inp[0] = k; return; }
         const r = ws.room; if (!r) return;
         const k = m.k | 0; if (k < 0 || k > 511) return;
         r.pulse[ws.slot] |= k & ~r.prev[ws.slot] & PM;      // đánh = xung, không bị mất khi bấm nhanh

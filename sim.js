@@ -10,7 +10,7 @@
   var BUF = 6;                                   // nhớ phím đánh 6 nhịp (0,1s) để bấm không bị "nuốt"
   // Bit đầu vào: trái, phải, nhảy, đánh, đỡ, lướt, kỹ năng gần (E), hồi máu (R), kỹ năng xa (Q).
   // Các bit P/D/H/HL/Q là xung 1 nhịp.
-  var IN = { L: 1, R: 2, U: 4, P: 8, B: 16, D: 32, H: 64, HL: 128, Q: 256 };
+  var IN = { L: 1, R: 2, U: 4, P: 8, B: 16, D: 32, H: 64, HL: 128, Q: 256, BL: 512, SH: 1024 };   // BL (dịch chuyển) và SH (khiên) chỉ boss dùng, người chơi không gửi được
   var DASHT = 8, DASHV = 13, HEALT = 45, HEALHP = 14;
   var CD = [150, 360, 900, 300];                // hồi chiêu mặc định (nhịp): lướt / gần / hồi máu / xa
 
@@ -45,30 +45,134 @@
   function usableWeapon(w, elo) { w = w | 0; var d = WEAPONS[w]; return d && !(d.maxElo && elo >= d.maxElo) ? w : 0; }
 
   // ---------- Bản đồ và huy hiệu (dùng chung cho server và client) ----------
-  var MAPS = ['🌙 Đêm xanh', '🌇 Hoàng hôn', '🌲 Rừng đêm', '🌋 Núi lửa', '❄️ Tuyết trắng'];
+  // 30 bản đồ: mỗi cốt truyện một bản đồ riêng (trận đấu thường chọn ngẫu nhiên trong 30 bản đồ này)
+  // [tên, màu trời trên, màu trời dưới, màu nền đất, màu đường chân đất, cảnh, hạt bay]
+  var MAPS = [
+    ['🌫️ Rừng Sương Mù', '#0f2a2e', '#2c6b57', '#0b211c', 'rgba(150,255,190,.35)', 'forest', 'fly'],
+    ['🤠 Thị Trấn Bụi', '#f2b66d', '#c8793f', '#6b3d22', 'rgba(255,225,170,.5)', 'desert', 'sand'],
+    ['🧊 Hang Đá Lạnh', '#1b2538', '#3a4d6b', '#121826', 'rgba(160,200,255,.4)', 'cave', ''],
+    ['🌊 Biển Sóng Dữ', '#2f7fb8', '#9bd8f0', '#1d4f73', 'rgba(255,255,255,.6)', 'ocean', ''],
+    ['🏔️ Đỉnh Tuyết', '#6fa8d8', '#dff1ff', '#c6e2f7', 'rgba(255,255,255,.9)', 'snowm', 'snow'],
+    ['🌃 Phố Neon', '#1a0b3a', '#6b1fa8', '#10061f', 'rgba(255,79,216,.8)', 'neon', ''],
+    ['🏜️ Sa Mạc Vàng', '#ffd27a', '#e08f3a', '#9c5b25', 'rgba(255,240,190,.6)', 'desert', 'sand'],
+    ['🏛️ Đền Cổ', '#3b3350', '#8a7aa8', '#2a2438', 'rgba(230,210,255,.4)', 'temple', ''],
+    ['🌋 Núi Lửa', '#3a0f14', '#a8321b', '#2a0a0c', 'rgba(255,150,60,.8)', 'volcano', 'ember'],
+    ['🏰 Lâu Đài Ma', '#1c1230', '#4b2a6b', '#120a20', 'rgba(200,160,255,.4)', 'castle', 'ash'],
+    ['☁️ Đảo Mây', '#7ec8ff', '#e8f6ff', '#9bd0e8', 'rgba(255,255,255,.9)', 'clouds', ''],
+    ['🎍 Rừng Tre', '#9ad99a', '#3f8f5a', '#245c3a', 'rgba(220,255,200,.5)', 'bamboo', 'leaf'],
+    ['🐸 Đầm Lầy Độc', '#2d3f1f', '#6b8f2a', '#1c2a12', 'rgba(190,255,120,.4)', 'swamp', 'bubble'],
+    ['⚰️ Nghĩa Địa', '#14141f', '#3a3a5a', '#0e0e18', 'rgba(170,170,220,.35)', 'grave', 'ash'],
+    ['🚀 Trạm Vũ Trụ', '#05061a', '#1a1a4a', '#0a0a24', 'rgba(120,200,255,.5)', 'space', 'fly'],
+    ['⛏️ Mỏ Vàng', '#2a1c0f', '#6b4a1f', '#1c1209', 'rgba(255,210,90,.6)', 'cave', 'ember'],
+    ['⚓ Cảng Hoàng Hôn', '#ff9a5b', '#ffd89b', '#7a3b2a', 'rgba(255,230,190,.6)', 'ocean', ''],
+    ['🌸 Vườn Anh Đào', '#ffb6c8', '#ff8aa8', '#8a3a55', 'rgba(255,230,240,.6)', 'sunset', 'petal'],
+    ['🕰️ Tháp Đồng Hồ', '#2a2a5a', '#d67a7a', '#1a1a38', 'rgba(255,200,200,.5)', 'city', ''],
+    ['🧊 Băng Giá Vĩnh Cửu', '#0f2a4a', '#2a7aa8', '#a8d8f0', 'rgba(220,250,255,.8)', 'snowm', 'snow'],
+    ['🏞️ Hẻm Núi Đỏ', '#d9603b', '#f2a65a', '#7a2f1a', 'rgba(255,200,150,.6)', 'desert', 'sand'],
+    ['🌧️ Thành Phố Mưa', '#1a2233', '#3a4a66', '#0f1522', 'rgba(150,190,255,.45)', 'city', 'rain'],
+    ['🕯️ Hầm Ngục', '#1a0f0f', '#4a2020', '#0f0808', 'rgba(255,120,80,.5)', 'cave', 'ember'],
+    ['🌌 Biển Sao', '#0a1a4a', '#1a5a8a', '#0a2a4a', 'rgba(150,230,255,.5)', 'stars', 'fly'],
+    ['🏭 Nhà Máy Hơi', '#3a3a3a', '#8a6a4a', '#222222', 'rgba(255,190,120,.5)', 'city', 'ash'],
+    ['🍃 Thung Lũng Gió', '#8ad8ff', '#d8f0a8', '#4a8a3a', 'rgba(230,255,200,.6)', 'hills', 'leaf'],
+    ['⚔️ Chiến Trường Cổ', '#2a1a1a', '#8a4a2a', '#1a0f0f', 'rgba(255,160,100,.5)', 'ruins', 'ember'],
+    ['🔥 Địa Ngục', '#1a0000', '#8a0a0a', '#100000', 'rgba(255,80,40,.9)', 'volcano', 'ember'],
+    ['👼 Thiên Giới', '#ffe9a8', '#fff6d8', '#e8c86a', 'rgba(255,255,255,.9)', 'clouds', 'fly'],
+    ['👑 Ngai Vàng Cuối Cùng', '#2a1a05', '#c8902a', '#1a1005', 'rgba(255,220,120,.9)', 'castle', 'ember']
+  ].map(function (a) { return { n: a[0], c: [a[1], a[2], a[3], a[4]], sc: a[5], pt: a[6] }; });
+
+  // ---------- Cốt truyện: 30 chương, mỗi chương 10 trận (9 kẻ địch + 1 boss), mỗi chương một bản đồ ----------
+  // [tên chương, địa danh, tên boss, giới thiệu, vũ khí boss, kỹ năng boss]
+  var STORIES = [
+    ['Sói Rừng Sương', 'Rừng Sương', 'Sói Bạc', 'Sương mù nuốt chửng lối về. Kẻ cầm đầu bầy sói đang chờ bạn.', 0, { rage: 1.35 }],
+    ['Tay Súng Vô Danh', 'Thị Trấn Bụi', 'Tay Súng Mù', 'Thị trấn miền tây không có luật. Chỉ có tiếng súng.', 6, { snipe: 1 }],
+    ['Con Nhện Hang Đá', 'Hang Đá', 'Nhện Đá', 'Trong hang lạnh có thứ gì đó đang dệt tơ.', 3, { shield: 780, sr: 0.7 }],
+    ['Thuyền Trưởng Rỉ Sét', 'Cảng Sóng', 'Thuyền Trưởng Rỉ', 'Con tàu ma cặp bến. Thuyền trưởng đòi nợ.', 1, { rage: 1.4 }],
+    ['Người Tuyết Khổng Lồ', 'Đỉnh Tuyết', 'Yeti', 'Bão tuyết che mắt, tiếng gầm vang khắp núi.', 2, { sr: 0.4, hpm: 0.3 }],
+    ['Đại Ca Neon', 'Phố Neon', 'Đại Ca Neon', 'Dưới ánh đèn neon, mọi nợ nần đều phải trả.', 4, { blink: 540 }],
+    ['Lời Nguyền Pharaoh', 'Sa Mạc', 'Pharaoh', 'Kim tự tháp mở cửa sau ba nghìn năm.', 3, { shield: 720, ls: 0.2 }],
+    ['Tượng Thần Thức Tỉnh', 'Đền Cổ', 'Tượng Thần', 'Những pho tượng đá bắt đầu cử động.', 2, { sr: 0.35, hpm: 0.4 }],
+    ['Cơn Thịnh Nộ Của Rồng', 'Núi Lửa', 'Rồng Lửa', 'Núi lửa thức giấc. Rồng lửa muốn bạn rời khỏi tổ.', 1, { rage: 1.45, dmgm: 1.1 }],
+    ['Hiệp Sĩ Đen', 'Lâu Đài Ma', 'Hiệp Sĩ Đen', 'Lâu đài bỏ hoang vẫn còn một hiệp sĩ canh cổng.', 1, { shield: 660, sr: 0.6 }],
+    ['Phượng Hoàng Trên Mây', 'Đảo Mây', 'Phượng Hoàng', 'Trên đảo mây, mưa tên đến từ mọi phía.', 5, { snipe: 1, rage: 1.25 }],
+    ['Ninja Bóng Đêm', 'Rừng Tre', 'Ninja Bóng', 'Trong rừng tre, bạn không bao giờ thấy kẻ đang đứng sau lưng.', 4, { blink: 420 }],
+    ['Cóc Khổng Lồ', 'Đầm Lầy', 'Cóc Khổng Lồ', 'Đầm lầy độc nuôi lớn thứ không nên lớn.', 2, { ls: 0.35, hpm: 0.2 }],
+    ['Bá Tước Ma Cà Rồng', 'Nghĩa Địa', 'Ma Cà Rồng', 'Trăng tròn, mộ mở. Bá tước thèm máu.', 4, { ls: 0.4, blink: 600 }],
+    ['Robot Thống Trị', 'Trạm Vũ Trụ', 'Robot Chúa', 'Hệ thống phòng thủ của trạm đã nổi loạn.', 6, { snipe: 1, shield: 700 }],
+    ['Thợ Mỏ Điên', 'Mỏ Vàng', 'Thợ Mỏ Điên', 'Vàng ở sâu dưới kia, nhưng ông ta không chia cho ai.', 2, { sr: 0.4, hpm: 0.3, dmgm: 1.1 }],
+    ['Cướp Biển Râu Đỏ', 'Cảng Hoàng Hôn', 'Râu Đỏ', 'Hoàng hôn đỏ như râu của hắn.', 1, { rage: 1.5, ls: 0.15 }],
+    ['Samurai Hoa Anh Đào', 'Vườn Anh Đào', 'Samurai Hoa', 'Cánh hoa rơi chậm, nhưng lưỡi kiếm thì không.', 1, { blink: 480, rage: 1.3 }],
+    ['Chúa Tể Thời Gian', 'Tháp Đồng Hồ', 'Chúa Tể Thời Gian', 'Kim đồng hồ ngừng quay, kẻ chủ tháp muốn bạn ở lại mãi.', 4, { blink: 400, shield: 700 }],
+    ['Nữ Hoàng Băng', 'Băng Giá', 'Nữ Hoàng Băng', 'Mọi thứ đều đóng băng, trừ ý chí của bà ta.', 3, { shield: 600, sr: 0.5, ls: 0.15 }],
+    ['Đại Bàng Hẻm Núi', 'Hẻm Núi Đỏ', 'Đại Bàng Đá', 'Hẻm núi đỏ lửa, kẻ săn mồi nhìn từ trên cao.', 5, { snipe: 1, rage: 1.3 }],
+    ['Sát Thủ Dưới Mưa', 'Thành Phố Mưa', 'Sát Thủ Mưa', 'Mưa xóa dấu chân, và cả nhân chứng.', 4, { blink: 380, rage: 1.3 }],
+    ['Quỷ Hầm Ngục', 'Hầm Ngục', 'Quỷ Hầm Ngục', 'Dưới hầm sâu, ngọn đuốc cuối cùng sắp tắt.', 2, { ls: 0.4, hpm: 0.3 }],
+    ['Cá Voi Giữa Sao', 'Biển Sao', 'Cá Voi Sao', 'Bơi giữa các vì sao, cá voi khổng lồ lặng lẽ theo sau.', 2, { sr: 0.35, hpm: 0.5 }],
+    ['Cỗ Máy Chiến Tranh', 'Nhà Máy Hơi', 'Cỗ Máy Chiến', 'Ống khói không bao giờ tắt, cỗ máy không bao giờ ngủ.', 2, { sr: 0.4, hpm: 0.4, rage: 1.35 }],
+    ['Phong Thần', 'Thung Lũng Gió', 'Phong Thần', 'Gió đổi hướng. Thần gió chọn bạn làm đối thủ.', 5, { snipe: 1, blink: 460 }],
+    ['Tướng Quân Bất Tử', 'Chiến Trường Cổ', 'Tướng Quân Ma', 'Trận chiến nghìn năm trước vẫn chưa kết thúc.', 3, { rage: 1.4, ls: 0.3 }],
+    ['Quỷ Vương Địa Ngục', 'Địa Ngục', 'Quỷ Vương', 'Cổng địa ngục mở. Quỷ vương ngồi chờ trên ngai lửa.', 2, { rage: 1.5, shield: 640 }],
+    ['Thiên Sứ Sa Ngã', 'Thiên Giới', 'Thiên Sứ Sa Ngã', 'Trên thiên giới, kẻ gác cổng đã đổi phe.', 5, { shield: 600, blink: 440, snipe: 1 }],
+    ['Vua Của Các Vua', 'Ngai Vàng', 'Vua Của Vua', 'Chương cuối. Mọi kỹ năng, mọi đối thủ trước đó, đều dẫn về ngai vàng.', 3, { rage: 1.5, shield: 540, blink: 420, ls: 0.25, hpm: 0.4, dmgm: 1.1 }]
+  ];
+  var RANKS = ['Lính gác', 'Du kích', 'Xạ thủ', 'Kiếm sĩ', 'Hộ vệ', 'Săn mồi', 'Đao phủ', 'Chỉ huy', 'Cận vệ'];
+  // đối thủ ở chương id, trận stage (0–8 kẻ địch thường, 9 boss)
+  function storyFoe(id, stage) {
+    var S0 = STORIES[id], boss = stage >= 9, diff = id * 10 + stage, bm, w, name, lv;
+    if (boss) {
+      var f = S0[5]; bm = { boss: 1, hpm: 1.6 + id * 0.03 + (f.hpm || 0), dmgm: (f.dmgm || 1) + id * 0.008 };
+      for (var k in f) if (k !== 'hpm' && k !== 'dmgm') bm[k] = f[k];
+      w = S0[4]; name = S0[2]; lv = id < 10 ? 1 : 2;
+    } else {
+      bm = { hpm: 1 + diff / 299 * 0.5, dmgm: 1 + diff / 299 * 0.2 };
+      w = (id * 3 + stage * 5 + 1) % 6; name = RANKS[stage] + ' ' + S0[1]; lv = diff < 90 ? 0 : diff < 200 ? 1 : 2;
+    }
+    return { name: name, w: w, bm: bm, lv: lv, boss: boss, a: ((id * 7 + stage * 3) % 24) * 8 + (stage % 8), m: boss ? 11 : (id + stage * 2) % 21, c: (id + stage) % 8 };
+  }
+  // phần thưởng elo khi thắng một trận cốt truyện (tối đa mỗi ngày và theo trần elo của chương do server áp dụng)
+  function storyReward(id, stage, flawless, first) {
+    var base = 2 + Math.floor(id / 5), raw = base * (1 + stage * 0.08) * (stage >= 9 ? 2 : 1) * (flawless ? 1.25 : 1);
+    raw = Math.round(raw); return first ? raw : Math.max(1, Math.round(raw * 0.25));
+  }
+  function storyCap(id) { return 300 + id * 65; }
+  // mô tả kỹ năng boss cho giao diện
+  function bossSkills(bm) {
+    var a = [];
+    if (bm.rage) a.push('😡 Cuồng nộ: dưới nửa máu đánh mạnh hơn ' + Math.round((bm.rage - 1) * 100) + '%');
+    if (bm.shield) a.push('🛡️ Khiên bất tử 1,3 giây');
+    if (bm.blink) a.push('🌀 Dịch chuyển ra sau lưng bạn');
+    if (bm.ls) a.push('🩸 Hút ' + Math.round(bm.ls * 100) + '% sát thương thành máu');
+    if (bm.sr && bm.sr < 1) a.push('🪨 Chống choáng');
+    if (bm.snipe) a.push('🎯 Bắn xa liên tục');
+    a.push('❤️ Máu x' + bm.hpm.toFixed(1));
+    return a;
+  }
   var ACH = [
     ['first', '🥇', 'Chiến thắng đầu tiên', 'Thắng một trận bất kỳ'], ['w10', '🏆', '10 chiến thắng', 'Thắng 10 trận xếp hạng'],
     ['w50', '👑', '50 chiến thắng', 'Thắng 50 trận xếp hạng'], ['st3', '🔥', 'Chuỗi 3', 'Thắng liên tiếp 3 trận xếp hạng'],
     ['st5', '🌟', 'Chuỗi 5', 'Thắng liên tiếp 5 trận xếp hạng'], ['flaw', '💯', 'Hoàn hảo', 'Thắng 2-0, đối thủ không thắng hiệp nào'],
     ['clutch', '😮‍💨', 'Sát nút', 'Thắng trận khi còn dưới 10 máu'], ['arm3', '⚔️', 'Đa năng', 'Thắng bằng 3 vũ khí khác nhau'],
     ['armall', '🎖️', 'Bậc thầy vũ khí', 'Thắng bằng tất cả vũ khí'], ['social', '🤝', 'Có bạn rồi', 'Kết bạn lần đầu'],
+    ['boss1', '👹', 'Diệt boss đầu tiên', 'Hạ một boss cốt truyện'], ['story5', '📖', 'Người kể chuyện', 'Hoàn thành 5 chương cốt truyện'], ['story30', '🌠', 'Huyền thoại cốt truyện', 'Hoàn thành cả 30 chương'],
     ['silver', '🥈', 'Lên Silver', 'Đạt 500 elo'], ['gold', '🥇', 'Lên Gold', 'Đạt 775 elo'], ['plat', '⚔️', 'Lên Platinum', 'Đạt 1075 elo'],
     ['dia', '💎', 'Lên Diamond', 'Đạt 1400 elo'], ['champ', '👑', 'Lên Champ', 'Đạt 1800 elo']
   ];
   var ACH_ELO = { silver: 500, gold: 775, plat: 1075, dia: 1400, champ: 1800 };
 
-  function fighter(x, face, name, w) {
-    return { x: x, y: GROUND, vx: 0, vy: 0, face: face, hp: 100, act: 0, t: 0, hit: false,
-      stun: 0, block: false, buf: 0, wins: 0, name: name || '', cd: [0, 0, 0, 0], dash: 0, dd: 1, w: w | 0 };
+  // bm = chỉ số boss / kẻ địch: hpm (nhân máu), dmgm (nhân sát thương), rage (nhân sát thương khi dưới nửa máu),
+  // ls (hút máu), sr (nhân thời gian choáng, nhỏ hơn 1 = chống choáng), shield / blink (hồi chiêu khiên và dịch chuyển, nhịp)
+  function fighter(x, face, name, w, bm) {
+    var mh = Math.round(100 * ((bm && bm.hpm) || 1));
+    return { x: x, y: GROUND, vx: 0, vy: 0, face: face, hp: mh, mh: mh, bm: bm || null, act: 0, t: 0, hit: false,
+      stun: 0, block: false, buf: 0, wins: 0, name: name || '', cd: [0, 0, 0, 0, 0, 0], dash: 0, dd: 1, inv: 0, w: w | 0 };
   }
-  function newGame(n0, n1, w0, w1) {
-    return { f: [fighter(250, 1, n0, w0), fighter(650, -1, n1, w1)], tick: 0, phase: 'count', timer: COUNTDOWN,
+  function newGame(n0, n1, w0, w1, b0, b1) {
+    return { f: [fighter(250, 1, n0, w0, b0), fighter(650, -1, n1, w1, b1)], tick: 0, phase: 'count', timer: COUNTDOWN,
       round: 1, winner: -1, rw: -2, ev: [], pr: [], pid: 0 };
   }
   function resetRound(g) {
     for (var i = 0; i < 2; i++) {
-      var o = g.f[i], wins = o.wins, name = o.name, w = o.w;
-      g.f[i] = fighter(i ? 650 : 250, i ? -1 : 1, name, w); g.f[i].wins = wins;
+      var o = g.f[i], wins = o.wins, name = o.name, w = o.w, bm = o.bm;
+      g.f[i] = fighter(i ? 650 : 250, i ? -1 : 1, name, w, bm); g.f[i].wins = wins;
     }
     g.phase = 'count'; g.timer = COUNTDOWN; g.rw = -2; g.ev = []; g.pr = [];
   }
@@ -80,22 +184,31 @@
     var o = g.f[i];
     for (var k = 0; k < A.shots.length; k++) {
       var s = A.shots[k];
-      g.pr.push({ id: ++g.pid, x: o.x + o.face * 26, y: o.y - 58 + s.dy, vx: o.face * s.sp, o: i, dmg: s.dmg, kb: s.kb, stun: s.stun, ty: s.ty, life: 90 });
+      g.pr.push({ id: ++g.pid, x: o.x + o.face * 26, y: o.y - 58 + s.dy, vx: o.face * s.sp, o: i, dmg: dmgOf(o, s.dmg), kb: s.kb, stun: s.stun, ty: s.ty, life: 90 });
     }
   }
 
+  // sát thương thực tế của người đánh (boss có nhân sát thương, cuồng nộ khi dưới nửa máu)
+  function dmgOf(att, dmg) {
+    var b = att.bm; if (!b) return dmg;
+    var m = b.dmgm || 1; if (b.rage && att.hp < att.mh * 0.5) m *= b.rage;
+    return Math.round(dmg * m);
+  }
+  function stunOf(v, st) { return v.bm && v.bm.sr ? Math.max(2, Math.round(st * v.bm.sr)) : st; }
+  function steal(att, dealt) { if (att.bm && att.bm.ls) att.hp = Math.min(att.mh, att.hp + Math.round(dealt * att.bm.ls)); }
   var healEv = null;
   function control(g, i, inp, fight) {
     var o = g.f[i], opp = g.f[1 - i], wp = WEAPONS[o.w] || WEAPONS[0], onG = grounded(o);
     if (inp & IN.P) o.buf = BUF; else if (o.buf > 0) o.buf--;
-    for (var c = 0; c < 4; c++) if (o.cd[c] > 0) o.cd[c]--;
+    for (var c = 0; c < 6; c++) if (o.cd[c] > 0) o.cd[c]--;
+    if (o.inv > 0) o.inv--;
     if (o.dash > 0) { o.dash--; o.vx = o.dd * DASHV; o.block = false; return; }
     if (o.stun > 0) { o.stun--; o.block = false; o.vx *= 0.86; return; }
     if (o.act) {
       o.t++;
       if (o.act === 3) {                              // đang hồi máu: đứng yên, xong thì cộng máu
         o.vx = 0; o.block = false;
-        if (o.t >= HEALT) { o.hp = Math.min(100, o.hp + HEALHP); o.act = 0; o.t = 0; healEv = [2, Math.round(o.x), Math.round(o.y - 60), HEALHP]; }
+        if (o.t >= HEALT) { o.hp = Math.min(o.mh, o.hp + HEALHP); o.act = 0; o.t = 0; healEv = [2, Math.round(o.x), Math.round(o.y - 60), HEALHP]; }
         return;
       }
       var A = atk(o);
@@ -117,7 +230,11 @@
     }
     if ((inp & IN.H) && o.cd[1] <= 0 && onG) { o.act = 2; o.t = 0; o.hit = false; o.cd[1] = wp.melee.cd; o.buf = 0; o.vx = 0; return; }
     if ((inp & IN.Q) && o.cd[3] <= 0 && onG) { o.act = 4; o.t = 0; o.hit = false; o.cd[3] = wp.ranged.cd; o.buf = 0; o.vx = 0; return; }
-    if ((inp & IN.HL) && o.cd[2] <= 0 && onG && o.hp < 100) { o.act = 3; o.t = 0; o.cd[2] = CD[2]; o.buf = 0; o.vx = 0; return; }
+    if ((inp & IN.BL) && o.bm && o.bm.blink && o.cd[4] <= 0) {      // boss: dịch chuyển ra sau lưng đối thủ
+      var sd = o.x < opp.x ? 1 : -1; o.x = Math.max(40, Math.min(W - 40, opp.x + sd * 56)); o.face = -sd; o.cd[4] = o.bm.blink; o.vx = 0; return;
+    }
+    if ((inp & IN.SH) && o.bm && o.bm.shield && o.cd[5] <= 0) { o.inv = 80; o.cd[5] = o.bm.shield; o.vx = 0; return; }   // boss: khiên bất tử 1,3 giây
+    if ((inp & IN.HL) && o.cd[2] <= 0 && onG && o.hp < o.mh) { o.act = 3; o.t = 0; o.cd[2] = CD[2]; o.buf = 0; o.vx = 0; return; }
     if (o.buf > 0) { o.act = 1; o.t = 0; o.hit = false; o.buf = 0; if (onG && !wp.basic.shots) o.vx = o.face * LUNGE; return; }
     if (onG && (inp & IN.B)) { o.block = true; o.vx = 0; }
     else {
@@ -136,17 +253,18 @@
     if (o.t <= A.start || o.t > A.start + A.active) return;
     var dx = (v.x - o.x) * o.face;
     if (dx < -10 || dx > A.reach || Math.abs(v.y - o.y) > 75) return;
-    if (v.dash > 0) return;                         // đang lướt: né được đòn
+    if (v.dash > 0 || v.inv > 0) return;            // đang lướt hoặc có khiên: không bị trúng
     o.hit = true;
     var blocked = v.block && grounded(v) && v.face === -o.face;
     if (blocked) {
-      var chip = Math.max(1, Math.round(A.dmg * 0.12));
+      var chip = Math.max(1, Math.round(dmgOf(o, A.dmg) * 0.12));
       v.hp = Math.max(0, v.hp - chip); v.vx = o.face * (A.dmg > 12 ? 5 : 2); v.stun = A.dmg > 12 ? 8 : 4;
       g.ev.push([1, Math.round(v.x - o.face * 6), Math.round(v.y - 60), chip]);
     } else {
-      v.hp = Math.max(0, v.hp - A.dmg);
-      v.vx = o.face * A.kb; v.stun = A.stun; v.act = 0; v.t = 0; v.hit = false; v.block = false;
-      g.ev.push([0, Math.round(v.x - o.face * 6), Math.round(v.y - 60), A.dmg]);
+      var dm = dmgOf(o, A.dmg);
+      v.hp = Math.max(0, v.hp - dm); steal(o, dm);
+      v.vx = o.face * A.kb; v.stun = stunOf(v, A.stun); v.act = 0; v.t = 0; v.hit = false; v.block = false;
+      g.ev.push([0, Math.round(v.x - o.face * 6), Math.round(v.y - 60), dm]);
     }
   }
 
@@ -155,15 +273,15 @@
       var p = g.pr[i]; p.x += p.vx; p.life--;
       var v = g.f[1 - p.o], dir = p.vx > 0 ? 1 : -1;
       if (p.life <= 0 || p.x < -30 || p.x > W + 30) { g.pr.splice(i, 1); continue; }
-      if (v.dash > 0 || Math.abs(p.x - v.x) > 22 || Math.abs(p.y - (v.y - 50)) > 50) continue;
+      if (v.dash > 0 || v.inv > 0 || Math.abs(p.x - v.x) > 22 || Math.abs(p.y - (v.y - 50)) > 50) continue;
       var blocked = v.block && grounded(v) && v.face === -dir;
       if (blocked) {
         var chip = Math.max(1, Math.round(p.dmg * 0.12));
         v.hp = Math.max(0, v.hp - chip); v.vx = dir * 2; v.stun = 4;
         g.ev.push([1, Math.round(v.x - dir * 6), Math.round(p.y), chip]);
       } else {
-        v.hp = Math.max(0, v.hp - p.dmg);
-        v.vx = dir * p.kb; v.stun = p.stun; v.act = 0; v.t = 0; v.hit = false; v.block = false;
+        v.hp = Math.max(0, v.hp - p.dmg); steal(g.f[p.o], p.dmg);
+        v.vx = dir * p.kb; v.stun = stunOf(v, p.stun); v.act = 0; v.t = 0; v.hit = false; v.block = false;
         g.ev.push([0, Math.round(v.x - dir * 6), Math.round(p.y), p.dmg]);
       }
       g.pr.splice(i, 1);
@@ -198,12 +316,12 @@
     g.timer--;
     var w = -1, over = a.hp <= 0 || b.hp <= 0;
     if (a.hp <= 0 && b.hp > 0) w = 1; else if (b.hp <= 0 && a.hp > 0) w = 0;
-    if (!over && g.timer <= 0) { over = true; w = a.hp > b.hp ? 0 : b.hp > a.hp ? 1 : -1; }
+    if (!over && g.timer <= 0) { over = true; var ra = a.hp / a.mh, rb = b.hp / b.mh; w = ra > rb ? 0 : rb > ra ? 1 : -1; }
     if (over) {
       g.rw = w; if (w >= 0) g.f[w].wins++;
       g.phase = 'roundend'; g.timer = ROUNDEND; g.pr = [];
       if (w >= 0 && g.f[w].wins >= WINS) g.winner = w;
-      else if (g.round >= MAXROUND) g.winner = a.wins > b.wins ? 0 : b.wins > a.wins ? 1 : (a.hp >= b.hp ? 0 : 1);
+      else if (g.round >= MAXROUND) g.winner = a.wins > b.wins ? 0 : b.wins > a.wins ? 1 : (a.hp / a.mh >= b.hp / b.mh ? 0 : 1);
       if (g.winner < 0) g.round++;
     }
   }
@@ -211,7 +329,38 @@
   function snap(g) {
     return { k: g.tick, p: g.phase, m: g.timer, r: g.round, w: g.winner, rw: g.rw, e: g.ev,
       pr: g.pr.map(function (p) { return [p.id, Math.round(p.x * 10) / 10, Math.round(p.y), p.vx > 0 ? 1 : -1, p.ty]; }),
-      f: g.f.map(function (o) { return [Math.round(o.x * 10) / 10, Math.round(o.y * 10) / 10, o.face, o.hp, o.act, o.t, o.stun, o.block ? 1 : 0, o.wins, o.cd[0], o.cd[1], o.cd[2], o.dash, o.cd[3]]; }) };
+      f: g.f.map(function (o) { return [Math.round(o.x * 10) / 10, Math.round(o.y * 10) / 10, o.face, o.hp, o.act, o.t, o.stun, o.block ? 1 : 0, o.wins, o.cd[0], o.cd[1], o.cd[2], o.dash, o.cd[3], o.inv]; }) };
+  }
+
+
+  // ---------- AI của máy (dùng chung: chế độ đấu với máy ở client và cốt truyện chạy trên server) ----------
+  // st = { k, hold, lv }; lv 0 dễ, 1 thường, 2 khó, 3 bù nhìn đứng yên. Boss (có o.bm) dùng kỹ năng nhiều hơn.
+  function botInput(g, st) {
+    var o = g.f[1], p = g.f[0], bm = o.bm;
+    if (g.phase !== 'fight' || st.lv === 3) { st.k = 0; st.hold = 0; return 0; }
+    if (st.hold > 0) { st.hold--; return st.k; }
+    var dx = p.x - o.x, d = Math.abs(dx), tw = dx > 0 ? IN.R : IN.L, aw = dx > 0 ? IN.L : IN.R, r = Math.random();
+    if (o.stun > 0 || o.act) { st.k = 0; st.hold = 1; return 0; }
+    var lv = st.lv, bl = [.12, .4, .6][lv], ap = [.3, .55, .72][lv], hs = [10, 4, 2][lv], kx = bm && bm.boss ? 1.8 : 1;
+    if (bm && bm.boss) {                            // boss
+      if (bm.blink && d > 200 && o.cd[4] <= 0 && r < .03) { st.k = 0; st.hold = 16; return IN.BL; }
+      if (bm.shield && o.cd[5] <= 0 && ((p.act && d < 130) || o.hp < o.mh * .4) && r < .3) { st.k = 0; st.hold = 10; return IN.SH; }
+    }
+    if (lv > 0) {                                   // kỹ năng của máy (mức Dễ không dùng)
+      if (o.hp < o.mh * .55 && d > 170 && o.cd[2] <= 0) { st.k = 0; st.hold = 50; return IN.HL; }
+      if (p.act && d < 95 && o.cd[0] <= 0 && r < .3) { st.k = 0; st.hold = 12; return aw | IN.D; }
+      var W0 = WEAPONS[o.w];
+      if (d < W0.melee.reach - 8 && o.cd[1] <= 0 && r < .06 * lv * kx) { st.k = 0; st.hold = 30; return IN.H; }
+      if (d > 120 && d < 560 && o.cd[3] <= 0 && r < (bm && bm.snipe ? .22 : .05) * lv * kx) { st.k = 0; st.hold = 24; return IN.Q; }
+    }
+    if (p.act && d < 110) { if (r < bl) { st.k = IN.B; st.hold = 10; } else if (r < bl + .25) { st.k = aw; st.hold = 8; } else { st.k = 0; st.hold = hs; } return st.k; }
+    var rb = WEAPONS[o.w].basic, near = rb.shots ? 260 : rb.reach - 6;
+    if (rb.shots && d < 150) { st.k = aw; st.hold = 8; return st.k; }
+    if (d > near) { st.k = tw | (r < .04 ? IN.U : 0); st.hold = hs + (Math.random() * 6 | 0); return st.k; }
+    if (r < ap) { st.k = 0; st.hold = [16, 10, 6][lv] + (rb.shots ? 12 : 0); return IN.P; }
+    if (r < ap + .15) { st.k = aw; st.hold = 8; return st.k; }
+    if (r < ap + .25) { st.k = IN.B; st.hold = 10; return st.k; }
+    st.k = 0; st.hold = hs + 1; return 0;
   }
 
   // ---------- Rank theo elo (đúng bảng người dùng gửi: "< mốc") ----------
@@ -248,7 +397,7 @@
     return d;
   }
 
-  var API = { W: W, GROUND: GROUND, PUNCH: PUNCH, WEAPONS: WEAPONS, usableWeapon: usableWeapon, MAPS: MAPS, ACH: ACH, ACH_ELO: ACH_ELO, HEALT: HEALT, CD: CD, IN: IN, WINS: WINS, START_ELO: 200,
+  var API = { W: W, GROUND: GROUND, PUNCH: PUNCH, WEAPONS: WEAPONS, usableWeapon: usableWeapon, MAPS: MAPS, STORIES: STORIES, storyFoe: storyFoe, storyReward: storyReward, storyCap: storyCap, bossSkills: bossSkills, botInput: botInput, ACH: ACH, ACH_ELO: ACH_ELO, HEALT: HEALT, CD: CD, IN: IN, WINS: WINS, START_ELO: 200,
     newGame: newGame, step: step, snap: snap, rankOf: rankOf, eloDelta: eloDelta };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.SF = API;
 })(typeof self !== 'undefined' ? self : this);
