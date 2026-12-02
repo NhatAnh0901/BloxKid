@@ -114,6 +114,51 @@
     ['Thiên Sứ Sa Ngã', 'Thiên Giới', 'Thiên Sứ Sa Ngã', 'Trên thiên giới, kẻ gác cổng đã đổi phe.', 5, { shield: 600, blink: 440, snipe: 1 }],
     ['Vua Của Các Vua', 'Ngai Vàng', 'Vua Của Vua', 'Chương cuối. Mọi kỹ năng, mọi đối thủ trước đó, đều dẫn về ngai vàng.', 3, { rage: 1.5, shield: 540, blink: 420, ls: 0.25, hpm: 0.4, dmgm: 1.1 }]
   ];
+
+  // ---------- Mô hình nhân vật cốt truyện ----------
+  // look = { c màu thân, h mũ/đầu (1–24), b đồ sau lưng (1–9), bc màu đồ sau lưng, e màu mắt, s kích cỡ, t kiểu thân 0–2, g màu hào quang }
+  // đầu: 1 sừng, 2 tai sói, 3 mũ giáp, 4 mũ trùm, 5 khăn pharaoh, 6 mũ viking, 7 mũ cướp biển, 8 mũ samurai, 9 vòng hoa, 10 tai mèo, 11 tóc nhọn,
+  // 12 mũ phù thủy, 13 mũ chóp, 14 mũ cao bồi, 15 vương miện băng, 16 tóc lửa, 17 vòng lá, 18 mũ thợ mỏ, 19 vòng sáng, 20 ăng-ten robot, 21 mặt nạ sọ,
+  // 22 mặt nạ ninja, 23 mũ trụ gai, 24 vương miện vàng
+  // lưng: 1 áo choàng, 2 cánh thiên thần, 3 cánh dơi, 4 cánh lửa, 5 ba lô, 6 gai lưng, 7 đuôi, 8 jetpack, 9 khăn quàng bay
+  var BOSS_LOOK = [
+    ['#c9d3e6', 2, 7, '#8fa0c0', '#ff4444', 1.18, 1, '#9ab8ff'], ['#e8c38a', 14, 9, '#c62828', null, 1.1, 1, null],
+    ['#7a8aa8', 23, 6, '#4a5a78', '#ff66ff', 1.25, 2, '#8a6bff'], ['#b5651d', 7, 1, '#5a1a1a', null, 1.15, 1, null],
+    ['#f2f8ff', 11, 6, '#cfe3ff', '#66ccff', 1.45, 2, null], ['#ff4fd8', 13, 1, '#00e5ff', '#00e5ff', 1.12, 1, '#ff4fd8'],
+    ['#e8c25a', 5, 1, '#1f5fbf', '#00d0ff', 1.15, 1, '#ffd23f'], ['#aab0b8', 3, 6, '#78808c', '#ffe28a', 1.4, 2, null],
+    ['#ff5a2a', 1, 4, '#ff9a2a', '#ffe066', 1.35, 2, '#ff7a2a'], ['#2b2f3a', 3, 1, '#6a1b9a', '#ff2d2d', 1.2, 2, null],
+    ['#ffb347', 16, 4, '#ffd23f', null, 1.2, 1, '#ffd23f'], ['#1b1b2b', 22, 9, '#e53935', '#ff3b3b', 1.06, 0, '#6a3bff'],
+    ['#6aa84f', 17, 6, '#3d7a2a', '#ffee58', 1.4, 2, null], ['#e8e0f0', 4, 3, '#4a0a2a', '#ff2d55', 1.2, 1, '#a1003a'],
+    ['#9fb4c8', 20, 8, '#5a6a7a', '#00ff99', 1.3, 2, '#00e5ff'], ['#c9a45a', 18, 5, '#7a5a2a', '#ffd23f', 1.3, 2, null],
+    ['#d0452d', 7, 1, '#222222', null, 1.2, 1, null], ['#ff8fb1', 8, 9, '#ffc2d6', null, 1.15, 1, '#ffc2d6'],
+    ['#d9b84a', 12, 2, '#ffe9a8', '#99bbff', 1.25, 1, '#ffd23f'], ['#9be7ff', 15, 1, '#e8fbff', '#ffffff', 1.2, 1, '#7fe0ff'],
+    ['#a1887f', 11, 2, '#6d4c41', '#ffd23f', 1.25, 1, null], ['#37474f', 4, 1, '#263238', '#ff1744', 1.1, 0, null],
+    ['#8d2a2a', 1, 7, '#5a1a1a', '#ffea00', 1.35, 2, '#ff3d00'], ['#3b6fd1', 19, 7, '#7fb0ff', '#ffffff', 1.5, 2, '#7fb0ff'],
+    ['#757575', 20, 8, '#455a64', '#ff5252', 1.45, 2, '#ffab40'], ['#b2f5ea', 17, 2, '#ffffff', '#ffffff', 1.2, 0, '#b2f5ea'],
+    ['#4e342e', 8, 1, '#b71c1c', '#ff6e40', 1.3, 2, '#ff6e40'], ['#b71c1c', 1, 3, '#4a0a0a', '#ffee58', 1.5, 2, '#ff1744'],
+    ['#eceff1', 19, 2, '#37474f', '#ff5252', 1.3, 1, '#ffffff'], ['#ffd23f', 24, 1, '#7b1fa2', '#ffffff', 1.6, 2, '#ffd23f']
+  ];
+  // kẻ địch thường của mỗi chương: [màu, mũ, đồ sau lưng, màu đồ sau lưng]
+  var FOE_LOOK = [
+    ['#7aa57a', 2, 7, '#5d7f5d'], ['#d6a56b', 14, 9, '#c62828'], ['#8fa6c8', 18, 6, '#5a6a88'], ['#4fa3d1', 7, 1, '#1b3a5a'],
+    ['#e3f1ff', 11, 9, '#6fa8d8'], ['#e05cff', 13, 1, '#00e5ff'], ['#e0b860', 5, 1, '#1f5fbf'], ['#b8a8d8', 3, 6, '#7a6a98'],
+    ['#ff7a45', 1, 4, '#ffb04a'], ['#6a5a8a', 3, 1, '#3a1f5a'], ['#bfe6ff', 19, 2, '#ffffff'], ['#5fb878', 22, 9, '#2e7d32'],
+    ['#8bbf4a', 17, 6, '#4a7a2a'], ['#b0b0d8', 4, 3, '#3a3a5a'], ['#8ab4ff', 20, 8, '#5a6a8a'], ['#b8934a', 18, 5, '#7a5a2a'],
+    ['#e8845a', 7, 1, '#3a1f1f'], ['#ffa6c0', 9, 9, '#ffc2d6'], ['#d6a8a8', 12, 1, '#2a2a5a'], ['#8fe0ff', 15, 1, '#e8fbff'],
+    ['#e8825a', 14, 9, '#7a2f1a'], ['#6f8fb0', 4, 1, '#263238'], ['#b05a5a', 1, 7, '#6a2a2a'], ['#5a8fe0', 19, 7, '#7fb0ff'],
+    ['#9a8a7a', 20, 8, '#5a4a3a'], ['#9ad8c8', 17, 2, '#ffffff'], ['#8a5a4a', 8, 1, '#8a1a1a'], ['#e0442a', 1, 3, '#5a1a1a'],
+    ['#fff0b8', 19, 2, '#ffffff'], ['#f2c75a', 24, 1, '#7b1fa2']
+  ];
+  function tint(hex, f) {                           // làm sáng / tối một màu #rrggbb
+    var n = parseInt(hex.slice(1), 16), r = Math.min(255, Math.round((n >> 16) * f)), g = Math.min(255, Math.round(((n >> 8) & 255) * f)), b = Math.min(255, Math.round((n & 255) * f));
+    return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+  }
+  function foeLook(id, stage) {
+    if (stage >= 9) { var B = BOSS_LOOK[id]; return { c: B[0], h: B[1], b: B[2], bc: B[3], e: B[4], s: B[5], t: B[6], g: B[7] }; }
+    var F = FOE_LOOK[id], alt = (F[1] + stage * 5 + id) % 24 + 1;
+    return { c: tint(F[0], 0.82 + (stage % 4) * 0.09), h: stage < 2 ? 0 : (stage === 3 || stage === 6 || stage === 8) ? alt : F[1], b: stage >= 5 ? F[2] : 0, bc: F[3],
+      e: stage >= 7 ? '#ffd23f' : null, s: 0.96 + stage * 0.012, t: stage % 3, g: null };
+  }
   var RANKS = ['Lính gác', 'Du kích', 'Xạ thủ', 'Kiếm sĩ', 'Hộ vệ', 'Săn mồi', 'Đao phủ', 'Chỉ huy', 'Cận vệ'];
   // đối thủ ở chương id, trận stage (0–8 kẻ địch thường, 9 boss)
   function storyFoe(id, stage) {
@@ -126,7 +171,7 @@
       bm = { hpm: 1 + diff / 299 * 0.5, dmgm: 1 + diff / 299 * 0.2 };
       w = (id * 3 + stage * 5 + 1) % 6; name = RANKS[stage] + ' ' + S0[1]; lv = diff < 90 ? 0 : diff < 200 ? 1 : 2;
     }
-    return { name: name, w: w, bm: bm, lv: lv, boss: boss, a: ((id * 7 + stage * 3) % 24) * 8 + (stage % 8), m: boss ? 11 : (id + stage * 2) % 21, c: (id + stage) % 8 };
+    return { lk: foeLook(id, stage), name: name, w: w, bm: bm, lv: lv, boss: boss, a: ((id * 7 + stage * 3) % 24) * 8 + (stage % 8), m: boss ? 11 : (id + stage * 2) % 21, c: (id + stage) % 8 };
   }
   // phần thưởng elo khi thắng một trận cốt truyện (tối đa mỗi ngày và theo trần elo của chương do server áp dụng)
   function storyReward(id, stage, flawless, first) {

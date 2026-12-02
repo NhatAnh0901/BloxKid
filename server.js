@@ -294,7 +294,7 @@ function startStory(ws, id, stage) {
   const sr = { ws, u, id, stage, foe, g: SF.newGame(u.name, foe.name, mw, foe.w, null, foe.bm), st: { k: 0, hold: 0, lv: foe.lv }, inp: [0], prev: [0], pulse: [0], done: false, mw };
   ws.sr = sr; ws.st = 'bot'; ws.slot = 0; storySet.add(sr); lobbyDirty = true;
   const p = [{ n: u.name, e: u.elo, c: mc, a: u.av, m: u.mdl, w: mw, mh: 100 },
-    { n: foe.name, e: -1, c: foe.c === mc ? (mc + 1) % 8 : foe.c, a: foe.a, m: foe.m, w: foe.w, mh: sr.g.f[1].mh, bm: storyFlags(foe.bm) }];
+    { n: foe.name, e: -1, c: foe.c === mc ? (mc + 1) % 8 : foe.c, a: foe.a, m: foe.m, w: foe.w, mh: sr.g.f[1].mh, bm: storyFlags(foe.bm), lk: foe.lk }];
   send(ws, { t: 'start', you: 0, p: p, rated: false, map: id, story: { id, stage, boss: foe.boss, name: foe.name, title: SF.STORIES[id][0] } });
 }
 function leaveStory(ws) { const sr = ws.sr; if (!sr) return; storySet.delete(sr); ws.sr = null; if (ws.st === 'bot') ws.st = 'lobby'; lobbyDirty = true; }
