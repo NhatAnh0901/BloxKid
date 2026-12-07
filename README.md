@@ -70,3 +70,5 @@ Nhờ đã bật sao lưu (mục 4) nên tài khoản và elo không mất khi d
 - Thắng luôn được ít nhất +8. Thua luôn mất ít nhất 6; dưới 500 elo chỉ mất 75% để người mới đỡ nản. Elo không xuống dưới 0.
 - Thoát giữa trận = thua. Đấu với máy hoặc trận cùng IP không tính elo.
 - Elo khởi đầu 200 nằm ở **Bronze II** (vì bảng rank của bạn ghi Bronze I là dưới 200).
+- BY: NG TRUNG NHAT ANH.
+- DO NOT OBFUSCATE!!!
