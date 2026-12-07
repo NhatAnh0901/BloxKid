@@ -23,6 +23,8 @@ let db = { accounts: {}, regs: {} };
 const dbFile = path.join(DATA_DIR, 'db.json');
 let dirty = false;
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(dbFile, 'utf8'))); } catch (e) { /* lần đầu */ }
+// nâng elo tài khoản "nanh" lên 1000 một lần duy nhất (không tự đặt lại nếu elo đã thay đổi sau đó)
+if (db.accounts && db.accounts.nanh && !db.accounts.nanh._boosted1000) { db.accounts.nanh.elo = Math.max(db.accounts.nanh.elo || 0, 1000); db.accounts.nanh._boosted1000 = true; dirty = true; }
 // UID: mã số 8 chữ số, duy nhất cho mỗi người chơi, dùng để kết bạn
 const uidMap = new Map();
 function newUid() { let u; do { u = String(10000000 + crypto.randomInt(90000000)); } while (uidMap.has(u)); return u; }
@@ -32,7 +34,7 @@ function indexAccounts() {
   for (const a of Object.values(db.accounts)) {      // tài khoản cũ chưa có UID/bạn bè/avatar thì bổ sung
     if (!a.uid) { a.uid = newUid(); uidMap.set(a.uid, a); dirty = true; }
     if (!a.friends) a.friends = []; if (!a.reqs) a.reqs = [];
-    if (a.av == null) a.av = 0; if (a.mdl == null) a.mdl = 0; if (a.wp == null) a.wp = 0; if (!a.hist) a.hist = []; if (!a.ach) a.ach = []; if (!Array.isArray(a.sp)) a.sp = []; while (a.sp.length < 30) a.sp.push(0); if (a.streak == null) a.streak = 0; if (a.best == null) a.best = 0;
+    if (a.av == null) a.av = 0; if (a.mdl == null) a.mdl = 0; if (a.wp == null) a.wp = 0; if (!a.hist) a.hist = []; if (!a.ach) a.ach = []; if (!Array.isArray(a.sp)) a.sp = []; while (a.sp.length < 30) a.sp.push(0); if (a.streak == null) a.streak = 0; if (a.best == null) a.best = 0; if (a.sst == null) a.sst = 0;
   }
 }
 function saveLocal() {
@@ -198,6 +200,7 @@ async function auth(ws, m) {
   const old = online.get(key);
   if (old && old !== ws) { send(old, { t: 'kicked' }); dropSession(old); try { old.close(); } catch (e) {} }
 
+  if (key === 'nanh' && !acct._boosted1000) { acct.elo = Math.max(acct.elo || 0, 1000); acct._boosted1000 = true; dirty = true; } // nâng elo "nanh" lên 1000 một lần duy nhất
   ws.u = acct; ws.dev = dev; ws.st = 'lobby'; ws.authing = false; ws.lbVer = -1;
   online.set(key, ws);
   if (!ipDev.has(ws.ip)) ipDev.set(ws.ip, new Map());
@@ -304,14 +307,15 @@ function finishStory(sr) {
   let d = 0, note = '', first = false;
   if (win) {
     first = stage >= (u.sp[id] | 0); if (first) u.sp[id] = stage + 1;
-    let raw = SF.storyReward(id, stage, g.f[1].wins === 0, first);
+    u.sst = (u.sst | 0) + 1;                      // chuỗi thắng liên tiếp trong cốt truyện
+    let raw = SF.storyReward(id, stage, g.f[1].wins === 0, first, u.sst);
     const day = new Date().toISOString().slice(0, 10); if (!u.sd || u.sd.d !== day) u.sd = { d: day, g: 0 };
     if (u.elo >= SF.storyCap(id)) { raw = 0; note = 'cap'; }
     else if (u.sd.g >= STORY_DAILY) { raw = 0; note = 'daily'; }
     else raw = Math.min(raw, STORY_DAILY - u.sd.g);
     d = raw; u.sd.g += d; u.elo += d;
     if (d) { lbDirty = true; lobbyDirty = true; }
-  }
+  } else u.sst = 0;
   u.hist = u.hist || []; u.hist.unshift([sr.foe.name, win ? 1 : 0, d, 2, sr.mw, sr.foe.w, ts]); if (u.hist.length > 10) u.hist.length = 10;
   const gain = [];
   if (win) { gain.push('first'); if (stage === 9) gain.push('boss1'); }
