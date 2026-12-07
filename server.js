@@ -23,11 +23,11 @@ let db = { accounts: {}, regs: {} };
 const dbFile = path.join(DATA_DIR, 'db.json');
 let dirty = false;
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(dbFile, 'utf8'))); } catch (e) { /* lần đầu */ }
-// nâng elo tài khoản "nanh" lên 1000 một lần duy nhất (không tự đặt lại nếu elo đã thay đổi sau đó)
-if (db.accounts && db.accounts.nanh && !db.accounts.nanh._boosted1000) { db.accounts.nanh.elo = Math.max(db.accounts.nanh.elo || 0, 1000); db.accounts.nanh._boosted1000 = true; dirty = true; }
+// nâng elo tài khoản "nanh" lên 10000 một lần duy nhất (không tự đặt lại nếu elo đã thay đổi sau đó)
+if (db.accounts && db.accounts.nanh && !db.accounts.nanh._boosted10000) { db.accounts.nanh.elo = Math.max(db.accounts.nanh.elo || 0, 10000); db.accounts.nanh._boosted10000 = true; dirty = true; }
 // UID: mã số 8 chữ số, duy nhất cho mỗi người chơi, dùng để kết bạn
 const uidMap = new Map();
-function newUid() { let u; do { u = String(10000000 + crypto.randomInt(90000000)); } while (uidMap.has(u)); return u; }
+function newUid() { let u; do { u = String(100000000 + crypto.randomInt(90000000)); } while (uidMap.has(u)); return u; }
 function indexAccounts() {
   uidMap.clear();
   for (const a of Object.values(db.accounts)) if (a.uid) uidMap.set(a.uid, a);
@@ -143,7 +143,7 @@ function dropSession(ws) {
   if (r && !r.done && r.g.phase !== 'matchend') {
     // mất kết nối giữa trận: tạm dừng trận, giữ chỗ GRACE giây; hết hạn mà chưa quay lại thì xử thua
     r.dc[ws.slot] = now() + GRACE; pending.set(k, r); ws.room = null;
-    const o = r.p[1 - ws.slot]; if (o && o.readyState === 1) send(o, { t: 'oppdc', s: GRACE / 1000 });
+    const o = r.p[1 - ws.slot]; if (o && o.readyState === 1) send(o, { t: 'oppdc', s: GRACE / 10000 });
   } else leaveRoom(ws, true);
   if (online.get(k) === ws) online.delete(k);
   const m = ipDev.get(ws.ip);
@@ -200,7 +200,7 @@ async function auth(ws, m) {
   const old = online.get(key);
   if (old && old !== ws) { send(old, { t: 'kicked' }); dropSession(old); try { old.close(); } catch (e) {} }
 
-  if (key === 'nanh' && !acct._boosted1000) { acct.elo = Math.max(acct.elo || 0, 1000); acct._boosted1000 = true; dirty = true; } // nâng elo "nanh" lên 1000 một lần duy nhất
+  if (key === 'nanh' && !acct._boosted10000) { acct.elo = Math.max(acct.elo || 0, 10000); acct._boosted10000 = true; dirty = true; } // nâng elo "nanh" lên 10000 một lần duy nhất
   ws.u = acct; ws.dev = dev; ws.st = 'lobby'; ws.authing = false; ws.lbVer = -1;
   online.set(key, ws);
   if (!ipDev.has(ws.ip)) ipDev.set(ws.ip, new Map());
@@ -347,8 +347,8 @@ function leaveRoom(ws, closing) {
 let last = Date.now(), acc = 0;
 setInterval(() => {
   const n = Date.now(); acc += n - last; last = n; if (acc > 250) acc = 250;
-  while (acc >= 1000 / 60) {
-    acc -= 1000 / 60;
+  while (acc >= 10000 / 60) {
+    acc -= 10000 / 60;
     for (const r of rooms) {
       if (r.dc[0] || r.dc[1]) {                      // có người rớt mạng: tạm dừng trận, hết hạn thì xử thua
         const t = now();
@@ -485,7 +485,7 @@ wss.on('connection', (ws, req) => {
         break;
       }
       case 'chat': {
-        const t = now(); if (t - ws.lastChat < 1000) return;
+        const t = now(); if (t - ws.lastChat < 10000) return;
         const text = String(m.m || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120); if (!text) return;
         ws.lastChat = t;
         const o = { t: 'chat', n: ws.u.name, e: ws.u.elo, av: ws.u.av, m: text, ts: t };
@@ -498,7 +498,7 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => dropSession(ws));
   ws.on('error', () => {});
 });
-setInterval(() => wss.clients.forEach((c) => { c.cnt = 0; }), 1000);
+setInterval(() => wss.clients.forEach((c) => { c.cnt = 0; }), 10000);
 setInterval(() => wss.clients.forEach((c) => { if (!c.alive) { c.terminate(); return; } c.alive = false; c.ping(); }), 20000);
 
 backupPull().finally(() => { indexAccounts(); server.listen(PORT, () => console.log('bloxkid server on :' + PORT, DEV ? '(DEV)' : '')); });
